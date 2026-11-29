@@ -69,14 +69,20 @@ def detalhe(request, pk):
 
     from .dashboard import consoles_do_painel, escolher_console
 
+    from relatorios.painel import dados_do_painel
+    from relatorios.widgets import montar
+
     consoles = consoles_do_painel(cliente)
+    periodo = periodo_do_painel(request.GET.get("periodo"))
+    console = escolher_console(consoles, request.GET.get("console"))
     return render(request, "clientes/dashboard.html", {
         "cliente": cliente,
-        "periodo": periodo_do_painel(request.GET.get("periodo")),
+        "periodo": periodo,
+        "paineis": montar(dados_do_painel(cliente, console, periodo)) if console else None,
         "rapidos": RAPIDOS,
         "meses": meses_do_painel(),
         "consoles": consoles,
-        "console": escolher_console(consoles, request.GET.get("console")),
+        "console": console,
         "ultima_execucao": ExecucaoColeta.objects.filter(cliente=cliente).first(),
         "coleta_pendente": coleta_pendente(cliente),
         **contexto_relatorios(cliente),

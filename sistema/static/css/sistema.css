@@ -32,6 +32,8 @@
   --atencao: #9a5b00;
   --falha: #b42318;
   --vazio: #c9d1ce;
+  --serie-1: #257de0;   /* séries dos gráficos: azul e laranja da paleta de referência (validada) */
+  --serie-2: #f47230;
   --raio: 8px;
   --raio-p: 6px;
   --topo: 48px;
@@ -55,6 +57,8 @@
     --atencao: #e2a63f;
     --falha: #f2756a;
     --vazio: #33403c;
+    --serie-1: #338ced;
+    --serie-2: #e76624;
   }
 }
 
@@ -306,6 +310,89 @@ td.acoes a.perigo { color: var(--falha); }
 .filtros-dashboard select.ativo { border-color: var(--acao); color: var(--acao); }
 .alternar.texto a { width: auto; padding: 0 12px; font-weight: 600; }
 html.js .sem-js { display: none; }
+
+/* ---------- Dashboard: números e painéis ---------- */
+
+.numeros-painel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (min-width: 1600px) { .numeros-painel { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.numero-painel {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 16px;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio);
+}
+.numero-painel .rotulo { color: var(--suave); }
+.numero-painel strong { font-size: 24px; font-weight: 600; line-height: 1.25; }
+.numero-painel .detalhe { color: var(--suave); font-size: 12px; }
+
+.paineis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.widget {
+  min-width: 0; padding: 12px 16px 16px;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio);
+}
+.widget.inteiro { grid-column: 1 / -1; }
+.widget-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.widget-topo h2 { margin: 0; font-size: 15px; }
+.widget-topo .meta { color: var(--suave); font-size: 12px; }
+.sem-dados { color: var(--suave); margin: 24px 0; text-align: center; }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0 0 4px; padding: 0; color: var(--suave); font-size: 12px; }
+.legenda li { display: flex; align-items: center; gap: 6px; }
+.chave { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--vazio); flex: none; }
+.chave.linha { width: 14px; height: 2px; border-radius: 1px; }
+.chave.s1 { background: var(--serie-1); }
+.chave.s2 { background: var(--serie-2); }
+.chave.total { background: transparent; }
+.chave.ok, .chave.estado-ok { background: var(--ok); }
+.chave.atencao, .chave.estado-atencao { background: var(--atencao); }
+.chave.critico, .chave.estado-critico { background: var(--falha); }
+.chave.vazio, .chave.estado-vazio, .chave.estado-parcial { background: var(--vazio); }
+
+.grafico { position: relative; min-height: 200px; }
+.grafico-faixa { min-height: 56px; }
+.grafico-barras_h { min-height: 0; }
+.grafico svg { display: block; overflow: visible; }
+.grafico .eixo { fill: var(--suave); font-size: 12px; }
+.grafico .eixo-forte { fill: var(--texto); font-size: 12px; }
+.grafico .rotulo-serie { fill: var(--suave); font-size: 12px; }
+.grafico .rotulo-limite { paint-order: stroke; stroke: var(--superficie); stroke-width: 4px; stroke-linejoin: round; }
+.grafico .grade { stroke: var(--borda); stroke-width: 1; shape-rendering: crispEdges; }
+.grafico .limite { stroke: var(--borda-forte); stroke-width: 1; shape-rendering: crispEdges; }
+.grafico .marca.s1, .grafico .ponto-serie.s1 { fill: var(--serie-1); }
+.grafico .marca.s2, .grafico .ponto-serie.s2 { fill: var(--serie-2); }
+.grafico .ponto-serie { stroke: var(--superficie); stroke-width: 2; }
+.grafico .traco { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .traco.s1 { stroke: var(--serie-1); }
+.grafico .traco.s2 { stroke: var(--serie-2); }
+.grafico .estado.ok { fill: var(--ok); }
+.grafico .estado.atencao { fill: var(--atencao); }
+.grafico .estado.critico { fill: var(--falha); }
+.grafico .estado.parcial, .grafico .estado.vazio { fill: var(--vazio); }
+.grafico .realce { fill: var(--superficie-2); }
+.grafico .contorno { fill: none; stroke: var(--texto); stroke-width: 1; }
+.grafico .mira { stroke: var(--borda-forte); stroke-width: 1; shape-rendering: crispEdges; }
+.grafico .alvo { fill: transparent; cursor: crosshair; }
+.grafico .alvo:focus { outline: none; }
+.grafico:has(.alvo:focus-visible) { outline: 2px solid var(--acao); outline-offset: 2px; border-radius: var(--raio-p); }
+.dica {
+  position: absolute; z-index: 2; pointer-events: none; min-width: 140px;
+  padding: 8px 10px; background: var(--superficie); border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p); box-shadow: 0 4px 12px rgb(0 0 0 / .12); font-size: 12px;
+}
+.dica-titulo { color: var(--suave); margin-bottom: 4px; }
+.dica-linha { display: flex; align-items: center; gap: 8px; }
+.dica-linha strong { font-weight: 600; }
+.dica-linha span:last-child { color: var(--suave); }
+
+.tabela-grafico { margin-top: 8px; }
+.tabela-grafico summary { cursor: pointer; color: var(--acao); font-size: 12px; width: fit-content; }
+.tabela-grafico table { margin-top: 8px; font-size: 12px; }
+.tabela-grafico { max-height: 320px; overflow-y: auto; }
+.rolar { overflow-x: auto; }
+table.compacta td, table.compacta th { padding-top: 6px; padding-bottom: 6px; }
+.achados { list-style: none; margin: 0; padding: 0; }
+.achados li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--borda); }
+.achados li:first-child { border-top: 0; }
+.ponto.critico { background: var(--falha); }
+.ponto.neutro { background: var(--vazio); }
 td.acoes form { display: inline; }
 table.partes { margin-bottom: 16px; }
 table.partes td:first-child { white-space: nowrap; }
@@ -456,6 +543,8 @@ form > p > label { font-weight: 600; }
   .painel .botao-recolher { display: none; }
   .conteudo { padding: 16px; }
   .quadros { grid-template-columns: minmax(0, 1fr); }
+  .paineis { grid-template-columns: minmax(0, 1fr); }
+  .numeros-painel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dados { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .dados dd { margin-bottom: 8px; }
   /* Tabela larga rola de lado dentro da caixa, sem empurrar a página. */

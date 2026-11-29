@@ -18,6 +18,8 @@
   {% include "clientes/_barra_dashboard.html" %}
   {% if gerando_agora %}{% include "relatorios/_gerando.html" %}{% endif %}
 
+  {% if paineis %}{% include "clientes/_paineis.html" %}{% endif %}
+
   {% if not consoles %}
     <section class="bloco">
       <p class="vazio">Nenhum console acompanhado. Escolha quais acompanhar em <a href="{% url 'clientes:conexao' cliente.pk %}">Conexão</a>: os painéis aparecem depois da primeira coleta.</p>
