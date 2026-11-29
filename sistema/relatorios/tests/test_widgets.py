@@ -110,3 +110,14 @@ def test_console_de_outro_msp_nunca_entra(cenario, entrar_como):
 def test_painel_de_cliente_de_outro_msp_da_404(cenario, entrar_como):
     resposta = entrar_como(cenario.admin_a).get(reverse("clientes:detalhe", args=[cenario.cliente_b.pk]))
     assert resposta.status_code == 404
+
+
+def test_erro_nos_paineis_nao_derruba_a_pagina(cenario, entrar_como, monkeypatch):
+    def quebra(*args, **kwargs):
+        raise ValueError("dado estranho")
+
+    monkeypatch.setattr("relatorios.painel.dados_do_painel", quebra)
+    resposta = entrar_como(cenario.admin_a).get(reverse("clientes:detalhe", args=[cenario.cliente_a.pk]))
+    assert resposta.status_code == 200
+    html = resposta.content.decode()
+    assert "Não deu para montar os painéis agora." in html and "Relatórios" in html

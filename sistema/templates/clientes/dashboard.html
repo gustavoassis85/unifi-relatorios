@@ -18,7 +18,9 @@
   {% include "clientes/_barra_dashboard.html" %}
   {% if gerando_agora %}{% include "relatorios/_gerando.html" %}{% endif %}
 
-  {% if paineis %}{% include "clientes/_paineis.html" %}{% endif %}
+  {% if paineis.erro %}
+    <p class="aviso">Não deu para montar os painéis agora. Tente de novo em instantes; se continuar, avise o suporte.</p>
+  {% elif paineis %}{% include "clientes/_paineis.html" %}{% endif %}
 
   {% if not consoles %}
     <section class="bloco">

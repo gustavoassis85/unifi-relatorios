@@ -1,4 +1,7 @@
+import logging
+
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -9,6 +12,8 @@ from organizacoes.permissoes import exige
 
 from .forms import ClienteForm
 from .models import Cliente
+
+logger = logging.getLogger(__name__)
 
 
 def _cliente_da_organizacao(pk):
@@ -46,6 +51,21 @@ def painel(request):
     })
 
 
+def _paineis(cliente, console, periodo):
+    """Painéis do Dashboard. Um dado inesperado não derruba a página: o erro vai para o log e a tela avisa."""
+    if console is None:
+        return None
+    from relatorios.painel import dados_do_painel
+    from relatorios.widgets import montar
+
+    try:
+        with transaction.atomic():
+            return montar(dados_do_painel(cliente, console, periodo))
+    except Exception:  # noqa: BLE001
+        logger.exception("Painéis do cliente %s não montaram", cliente.pk)
+        return {"erro": True}
+
+
 def _situacao(cliente):
     from .situacao import situacao_dos_clientes
 
@@ -69,16 +89,13 @@ def detalhe(request, pk):
 
     from .dashboard import consoles_do_painel, escolher_console
 
-    from relatorios.painel import dados_do_painel
-    from relatorios.widgets import montar
-
     consoles = consoles_do_painel(cliente)
     periodo = periodo_do_painel(request.GET.get("periodo"))
     console = escolher_console(consoles, request.GET.get("console"))
     return render(request, "clientes/dashboard.html", {
         "cliente": cliente,
         "periodo": periodo,
-        "paineis": montar(dados_do_painel(cliente, console, periodo)) if console else None,
+        "paineis": _paineis(cliente, console, periodo),
         "rapidos": RAPIDOS,
         "meses": meses_do_painel(),
         "consoles": consoles,

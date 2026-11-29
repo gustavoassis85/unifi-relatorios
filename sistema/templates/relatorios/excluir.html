@@ -4,7 +4,7 @@
 {% block largura %} estreito{% endblock %}
 {% block content %}
   <h1>Excluir o relatório {{ relatorio.rotulo }}?</h1>
-  <p>Somem o relatório na tela, o PDF, o HTML e o registro dos envios por e-mail dele. Não dá para desfazer. O e-mail já enviado continua com quem recebeu.</p>
+  <p>Somem o relatório, o PDF, o HTML e o registro dos envios por e-mail dele. Não dá para desfazer. O e-mail já enviado continua com quem recebeu.</p>
   <form method="post">
     {% csrf_token %}
     <div class="botoes">
