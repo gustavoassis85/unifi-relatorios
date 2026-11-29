@@ -9,4 +9,6 @@ urlpatterns = [
     path("<int:pk>/relatorios/gerar/", views.gerar, name="gerar"),
     path("<int:pk>/relatorios/<int:relatorio_pk>/", views.ver, name="ver"),
     path("<int:pk>/relatorios/<int:relatorio_pk>/pdf/", views.baixar, name="baixar"),
+    path("<int:pk>/relatorios/<int:relatorio_pk>/html/", views.baixar_html, name="baixar_html"),
+    path("<int:pk>/relatorios/situacao/", views.situacao, name="situacao"),
 ]

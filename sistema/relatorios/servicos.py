@@ -28,3 +28,8 @@ def nome_do_pdf(cliente, relatorio):
     base = unicodedata.normalize("NFKD", f"saude-da-rede-{cliente.nome}-{relatorio.rotulo}")
     base = re.sub(r"[^A-Za-z0-9]+", "-", base.encode("ascii", "ignore").decode()).strip("-").lower()
     return f"{base[:100] or 'relatorio'}.pdf"
+
+
+def nome_do_html(cliente, relatorio):
+    """O mesmo nome do PDF, com .html."""
+    return nome_do_pdf(cliente, relatorio).removesuffix(".pdf") + ".html"

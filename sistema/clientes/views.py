@@ -1,3 +1,5 @@
+from csp.constants import SELF
+from csp.decorators import csp_update
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -54,16 +56,21 @@ def _situacao(cliente):
 
 @exige(papeis.pode_ver_clientes)
 @require_http_methods(["GET"])
+@csp_update({"frame-src": [SELF]})   # a moldura do relatório (mesma origem, sandbox sem permissões)
 def detalhe(request, pk):
     """Dashboard do cliente. Sem chave da UniFi e sem relatório não há o que mostrar: vai para a Conexão."""
     from conexoes.views import chave_do_cliente
     from relatorios.models import Relatorio
-    from relatorios.views_cliente import contexto_relatorios
+    from relatorios.views_cliente import contexto_relatorios, relatorio_em_tela
 
     cliente = _cliente_da_organizacao(pk)
     if chave_do_cliente(cliente) is None and not Relatorio.objects.filter(cliente=cliente).exists():
         return redirect("clientes:conexao", pk=cliente.pk)
-    return render(request, "clientes/dashboard.html", {"cliente": cliente, **contexto_relatorios(cliente)})
+    return render(request, "clientes/dashboard.html", {
+        "cliente": cliente,
+        "em_tela": relatorio_em_tela(cliente, request.GET.get("relatorio")),
+        **contexto_relatorios(cliente),
+    })
 
 
 @exige(papeis.pode_ver_clientes)

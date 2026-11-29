@@ -1,0 +1,4 @@
+<p class="aviso" id="gerando-relatorio" role="status"
+   hx-get="{% url 'relatorios_cliente:situacao' cliente.pk %}" hx-trigger="every 3s" hx-swap="outerHTML">
+  Gerando o relatório de {{ gerando_agora.rotulo|lower }}. Ele aparece aqui assim que ficar pronto (o trabalhador precisa estar ligado).
+</p>
