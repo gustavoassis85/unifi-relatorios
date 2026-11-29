@@ -81,7 +81,7 @@ def test_logout_gera_evento(msps, client):
 def test_cliente_criado_alterado_e_apagado(msps, entrar_como):
     client = entrar_como(msps.operador_a)
     client.post(reverse("clientes:novo"), {"nome": "Oficina"})
-    client.post(reverse("clientes:editar", args=[msps.cliente_a.pk]), {"nome": "Padaria Nova"})
+    client.post(reverse("clientes:ajustes", args=[msps.cliente_a.pk]), {"nome": "Padaria Nova"})
     client.post(reverse("clientes:apagar", args=[msps.cliente_a.pk]))
 
     criado, alterado, apagado = [
@@ -101,7 +101,7 @@ def test_cliente_criado_alterado_e_apagado(msps, entrar_como):
 def test_tentativa_recusada_nao_gera_evento(msps, entrar_como):
     entrar_como(msps.leitor_a).post(reverse("clientes:novo"), {"nome": "Não pode"})
     entrar_como(msps.admin_a).post(
-        reverse("clientes:editar", args=[msps.cliente_b.pk]), {"nome": "Invadido"}
+        reverse("clientes:ajustes", args=[msps.cliente_b.pk]), {"nome": "Invadido"}
     )
     assert not [a for a in acoes(msps.org_a) if a.startswith("cliente_")]
     assert not [a for a in acoes(msps.org_b) if a.startswith("cliente_")]

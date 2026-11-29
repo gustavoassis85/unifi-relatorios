@@ -21,7 +21,7 @@ INTERVALO_COLETAR_AGORA = 10 * 60  # segundos entre dois pedidos para o mesmo cl
 def coletar_agora(request, pk):
     cliente = get_object_or_404(Cliente.objects, pk=pk)
     org_id = exigir_organizacao()
-    voltar = redirect("clientes:detalhe", pk=cliente.pk)
+    voltar = redirect("clientes:conexao", pk=cliente.pk)
 
     if cliente.pk not in clientes_para_coletar(org_id):
         messages.error(request, "Para coletar, o cliente precisa de uma chave e de pelo menos um console acompanhado.")

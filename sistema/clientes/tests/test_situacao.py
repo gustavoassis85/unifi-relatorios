@@ -92,18 +92,21 @@ def test_quadros_lista_e_painel(msps, entrar_como):
     assert "Padaria do A" not in html
 
 
-def test_painel_marca_o_cliente_aberto_e_some_fora_de_clientes(msps, entrar_como):
+def test_painel_mostra_a_lista_fora_de_um_cliente_e_some_fora_de_clientes(msps, entrar_como):
     client = entrar_como(msps.admin_a)
-    html = client.get(reverse("clientes:detalhe", args=[msps.cliente_a.pk])).content.decode()
-    assert 'aria-current="page"' in html.split('id="lista-painel"')[1].split("</ul>")[0]
+    html = client.get(reverse("clientes:lista")).content.decode()
+    assert 'id="lista-painel"' in html and 'class="menu-cliente"' not in html
     assert 'id="painel-clientes"' not in client.get(reverse("relatorios:marca")).content.decode()
+    # a lista pedida pela busca, de dentro de um cliente, marca o cliente aberto
+    trecho = client.get(reverse("clientes:painel"), {"atual": msps.cliente_a.pk}).content.decode()
+    assert 'aria-current="page"' in trecho
 
 
 def test_msp_a_nao_ve_clientes_nem_situacao_do_b(msps, entrar_como):
     preparar(msps.org_b, msps.cliente_b, coletas=[(0.2, "ok")])
     client = entrar_como(msps.admin_a)
     for url in (reverse("clientes:lista"), reverse("clientes:lista") + "?visao=lista",
-                reverse("clientes:painel") + "?busca=escola", reverse("clientes:detalhe", args=[msps.cliente_a.pk])):
+                reverse("clientes:painel") + "?busca=escola", reverse("clientes:conexao", args=[msps.cliente_a.pk])):
         assert "Escola do B" not in client.get(url).content.decode()
     # pedir a situação de clientes do B com a organização do A não devolve nada do B
     with contexto(organizacao_id=msps.org_a.pk):

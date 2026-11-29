@@ -1,3 +1,5 @@
+from csp.constants import SELF
+from csp.decorators import csp_update
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -42,34 +44,62 @@ def painel(request):
     situacoes = filtrar(situacao_dos_clientes(Cliente.objects.all(), completo=False), filtro, busca)
     return render(request, "clientes/_lista_painel.html", {
         "situacoes": situacoes, "filtrado": filtro != "todos" or bool(busca.strip()),
-        "cliente": {"pk": int(atual)} if atual.isdigit() else None,
+        "cliente": {"pk": int(atual)} if atual.isdecimal() else None,
+    })
+
+
+def _situacao(cliente):
+    from .situacao import situacao_dos_clientes
+
+    return situacao_dos_clientes([cliente], completo=False)[0]
+
+
+@exige(papeis.pode_ver_clientes)
+@require_http_methods(["GET"])
+@csp_update({"frame-src": [SELF]})   # a moldura do relatório (mesma origem, sandbox sem permissões)
+def detalhe(request, pk):
+    """Dashboard do cliente. Sem chave da UniFi e sem relatório não há o que mostrar: vai para a Conexão."""
+    from conexoes.views import chave_do_cliente
+    from relatorios.models import Relatorio
+    from relatorios.views_cliente import contexto_relatorios, relatorio_em_tela
+
+    cliente = _cliente_da_organizacao(pk)
+    if chave_do_cliente(cliente) is None and not Relatorio.objects.filter(cliente=cliente).exists():
+        return redirect("clientes:conexao", pk=cliente.pk)
+    return render(request, "clientes/dashboard.html", {
+        "cliente": cliente,
+        "em_tela": relatorio_em_tela(cliente, request.GET.get("relatorio")),
+        **contexto_relatorios(cliente),
     })
 
 
 @exige(papeis.pode_ver_clientes)
-def detalhe(request, pk):
-    from conexoes.views import chave_do_cliente
-
-    from conexoes.models import Console
-
+@require_http_methods(["GET"])
+def conexao(request, pk):
+    """Chave da UniFi, consoles da conta e coletas, numa tela só."""
     from coletas.painel import situacao_das_coletas
-    from envios.views_cliente import contexto_agendamentos
-    from relatorios.views_cliente import contexto_relatorios
-
-    from .situacao import situacao_dos_clientes
+    from conexoes.models import Console
+    from conexoes.views import chave_do_cliente, preparar_consoles
 
     cliente = _cliente_da_organizacao(pk)
     consoles = list(Console.objects.filter(cliente=cliente))
-    contexto = {
+    return render(request, "clientes/conexao.html", {
         "cliente": cliente,
-        "situacao": situacao_dos_clientes([cliente], completo=False)[0],
+        "situacao": _situacao(cliente),
         "chave": chave_do_cliente(cliente),
         "consoles": consoles,
+        "escolha_pendente": preparar_consoles(cliente, consoles),
         **situacao_das_coletas(cliente, consoles),
-        **contexto_relatorios(cliente),
-        **contexto_agendamentos(cliente),
-    }
-    return render(request, "clientes/detalhe.html", contexto)
+    })
+
+
+@exige(papeis.pode_ver_clientes)
+@require_http_methods(["GET"])
+def agendamentos(request, pk):
+    from envios.views_cliente import contexto_agendamentos
+
+    cliente = _cliente_da_organizacao(pk)
+    return render(request, "clientes/agendamentos.html", {"cliente": cliente, **contexto_agendamentos(cliente)})
 
 
 @exige(papeis.pode_editar_clientes)
@@ -80,13 +110,14 @@ def novo(request):
         cliente = form.save()
         registrar(request, Acao.CLIENTE_CRIADO, cliente_id=cliente.pk, nome=cliente.nome)
         messages.success(request, f"Cliente {cliente.nome} cadastrado.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     return render(request, "clientes/form.html", {"form": form, "titulo": "Novo cliente"})
 
 
 @exige(papeis.pode_editar_clientes)
 @require_http_methods(["GET", "POST"])
-def editar(request, pk):
+def ajustes(request, pk):
+    """Nome do cliente e o caminho para apagar."""
     cliente = _cliente_da_organizacao(pk)
     nome_antes = cliente.nome  # a validação do formulário já altera o objeto
     form = ClienteForm(request.POST or None, instance=cliente)
@@ -100,11 +131,9 @@ def editar(request, pk):
                 nome_antes=nome_antes,
                 nome_depois=cliente.nome,
             )
-        messages.success(request, "Cliente atualizado.")
-        return redirect("clientes:lista")
-    return render(
-        request, "clientes/form.html", {"form": form, "titulo": f"Editar {cliente.nome}"}
-    )
+        messages.success(request, "Nome do cliente atualizado.")
+        return redirect("clientes:ajustes", pk=cliente.pk)
+    return render(request, "clientes/ajustes.html", {"form": form, "cliente": cliente})
 
 
 @exige(papeis.pode_editar_clientes)

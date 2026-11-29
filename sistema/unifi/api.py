@@ -74,7 +74,7 @@ def _espera_pedida(resposta):
 
 def _ler_json(resposta, caminho):
     tamanho = resposta.headers.get("Content-Length")
-    if tamanho and tamanho.isdigit() and int(tamanho) > MAX_BYTES:
+    if tamanho and tamanho.isdecimal() and int(tamanho) > MAX_BYTES:
         raise ErroApi("resposta", f"Resposta grande demais em {caminho}.")
     partes, total = [], 0
     for parte in resposta.iter_content(64 * 1024):

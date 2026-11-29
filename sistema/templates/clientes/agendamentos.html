@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block head_title %}Agendamentos · {{ cliente.nome }}{% endblock %}
+{% block titulo_tela %}{{ cliente.nome }}{% endblock %}
+{% block content %}
+  <div class="cabecalho">
+    <h1>Agendamentos</h1>
+    {% if pode_agendar and agendamentos|length < 5 %}
+      <a class="botao" href="{% url 'envios_cliente:novo' cliente.pk %}"><svg class="icone p" aria-hidden="true"><use href="#i-mais"/></svg> Novo agendamento</a>
+    {% endif %}
+  </div>
+  {% include "envios/_agendamentos.html" %}
+{% endblock %}

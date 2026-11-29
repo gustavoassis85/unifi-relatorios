@@ -19,9 +19,9 @@
   {% if user.is_authenticated and vinculo %}
     <div class="app{% if not mostrar_painel %} sem-painel{% endif %}">
       <header class="topo">
-        <a class="nome-sistema" href="{% url 'clientes:lista' %}">
+        <a class="nome-sistema" href="{% url 'clientes:lista' %}" aria-label="Dashboard UniFi">
           <span class="simbolo"><svg class="icone" aria-hidden="true"><use href="#i-clientes"/></svg></span>
-          Dashboard UniFi
+          <span class="rotulo-sistema">Dashboard UniFi</span>
         </a>
         <span class="titulo-tela">{% block titulo_tela %}{% endblock titulo_tela %}</span>
         <span class="organizacao" title="Organização">
@@ -36,7 +36,7 @@
         </a>
         {% if mostrar_painel %}
           <button type="button" class="item-faixa so-celular" data-abrir-painel aria-expanded="false"
-                  aria-controls="painel-clientes" title="Lista de clientes" aria-label="Lista de clientes">
+                  aria-controls="painel-clientes" title="{% if aba_cliente %}Menu do cliente{% else %}Lista de clientes{% endif %}" aria-label="{% if aba_cliente %}Menu do cliente{% else %}Lista de clientes{% endif %}">
             <svg class="icone" aria-hidden="true"><use href="#i-lista"/></svg>
           </button>
         {% endif %}
@@ -72,7 +72,7 @@
         </div>
       </nav>
 
-      {% if mostrar_painel %}{% include "clientes/_painel.html" %}{% endif %}
+      {% if mostrar_painel %}{% if aba_cliente and cliente_painel %}{% include "clientes/_menu_cliente.html" %}{% else %}{% include "clientes/_painel.html" %}{% endif %}{% endif %}
 
       <main class="principal" id="principal">
         <div class="conteudo{% block largura %}{% endblock largura %}">

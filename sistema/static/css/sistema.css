@@ -177,9 +177,26 @@ html.painel-recolhido .painel { visibility: hidden; }
 .lista-clientes .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lista-clientes .vazio { padding: 8px; }
 
+/* Menu do cliente (o painel lateral dentro de um cliente). */
+.voltar-clientes { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; }
+.voltar-clientes:hover { color: var(--texto); text-decoration: none; }
+.cliente-atual { display: flex; align-items: center; gap: 10px; padding: 4px 0 0; font-weight: 600; font-size: 15px; min-width: 0; }
+.cliente-atual .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resumo-cliente { margin: 0; color: var(--suave); font-size: 13px; }
+.menu-cliente { list-style: none; margin: 0; padding: 8px 8px 12px; border-top: 1px solid var(--borda); }
+.menu-cliente a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px; border-radius: var(--raio-p);
+  color: var(--texto);
+}
+.menu-cliente a .icone { color: var(--suave); }
+.menu-cliente a:hover { background: var(--superficie-2); text-decoration: none; }
+.menu-cliente a[aria-current="page"] { background: var(--acao-fundo); font-weight: 600; }
+.menu-cliente a[aria-current="page"] .icone { color: var(--acao); }
+
 .principal { grid-area: principal; overflow-y: auto; min-width: 0; }
 .conteudo { padding: 20px 24px 40px; max-width: 1280px; }
-.conteudo.estreito { max-width: 720px; }
+.conteudo.estreito, .bloco.estreito { max-width: 720px; }
 
 .cabecalho {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
@@ -318,7 +335,7 @@ button, .botao {
 button:hover, .botao:hover { filter: brightness(1.08); text-decoration: none; }
 button:disabled { opacity: .55; cursor: default; filter: none; }
 .botao.secundario, button.secundario { background: transparent; color: var(--acao); }
-button.perigo { background: var(--falha); border-color: var(--falha); color: #fff; }
+button.perigo, .botao.perigo { background: var(--falha); border-color: var(--falha); color: #fff; }
 button.link {
   min-height: 0; padding: 0; border: 0; background: none;
   color: var(--acao); font-weight: 400;
@@ -347,6 +364,26 @@ button.link:hover { text-decoration: underline; filter: none; }
 .mensagens li.success { border-left-color: var(--ok); }
 .mensagens li.error { border-left-color: var(--falha); }
 .mensagens li.warning { border-left-color: var(--atencao); }
+.aviso {
+  margin: 0 0 12px; padding: 10px 12px;
+  border: 1px solid var(--borda); border-left: 3px solid var(--atencao); border-radius: var(--raio-p);
+  background: var(--superficie-2);
+}
+table.consoles td.marcar { width: 1%; white-space: nowrap; }
+table.consoles input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--acao); margin: 0; vertical-align: middle; }
+table.consoles label { font-weight: 400; margin: 0; cursor: pointer; }
+
+/* Dashboard: o relatório na tela, numa moldura que rola por dentro. */
+.relatorio-em-tela { padding: 0; overflow: hidden; }
+.barra-relatorio {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--borda);
+}
+.barra-relatorio h2 { margin: 0; }
+.barra-relatorio .nota { margin: 2px 0 0; }
+.barra-relatorio .botoes { margin: 0; }
+.moldura-relatorio { display: block; width: 100%; height: calc(100vh - 230px); min-height: 520px; border: 0; background: var(--superficie); }
+#historico-relatorios tr.na-tela td { background: var(--acao-fundo); }
 
 .erro { color: var(--falha); margin: 0; }
 div.erro { margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--borda); border-left: 3px solid var(--falha); border-radius: var(--raio-p); background: var(--superficie); }
@@ -392,8 +429,13 @@ form > p > label { font-weight: 600; }
     grid-template-rows: var(--topo) minmax(0, 1fr) 56px;
     grid-template-areas: "topo" "principal" "faixa";
   }
-  .topo { grid-template-columns: 1fr auto; padding-right: 12px; }
-  .topo .titulo-tela { display: none; }
+  /* No celular o nome da tela (o cliente aberto) toma o lugar do nome do sistema. */
+  .topo { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-right: 12px; }
+  .topo .titulo-tela { color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topo .titulo-tela:empty { display: none; }
+  .topo:has(.titulo-tela:not(:empty)) .rotulo-sistema { display: none; }
+  .topo .organizacao { max-width: 40vw; }
+  .topo .organizacao .icone { flex-shrink: 0; }
   .faixa {
     flex-direction: row; justify-content: space-around;
     padding: 0 8px; border-right: 0; border-top: 1px solid var(--borda);
@@ -411,6 +453,8 @@ form > p > label { font-weight: 600; }
   .quadros { grid-template-columns: minmax(0, 1fr); }
   .dados { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .dados dd { margin-bottom: 8px; }
+  /* Tabela larga rola de lado dentro da caixa, sem empurrar a página. */
+  .bloco table, .conteudo > table { display: block; overflow-x: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -37,7 +37,7 @@
               <td>{% include "clientes/_ultimo_relatorio.html" %}</td>
               <td>{% if s.proximo_agendamento %}{{ s.proximo_agendamento|date:"d/m/Y H:i" }}{% else %}<span class="nota">Nenhum</span>{% endif %}</td>
               {% if pode_editar_clientes %}
-                <td class="acoes"><a href="{% url 'clientes:editar' s.cliente.pk %}">Editar</a><a href="{% url 'clientes:apagar' s.cliente.pk %}">Apagar</a></td>
+                <td class="acoes"><a href="{% url 'clientes:ajustes' s.cliente.pk %}">Ajustes</a><a href="{% url 'clientes:apagar' s.cliente.pk %}">Apagar</a></td>
               {% endif %}
             </tr>
           {% endfor %}

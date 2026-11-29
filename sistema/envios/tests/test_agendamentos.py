@@ -162,7 +162,7 @@ def test_leitura_ve_mas_nao_mexe(msps, entrar_como):
     novo(entrar_como(msps.admin_a), msps.cliente_a)
     [a] = agendamentos_de(msps.org_a)
     client = entrar_como(msps.leitor_a)
-    html = client.get(reverse("clientes:detalhe", args=[msps.cliente_a.pk])).content.decode()
+    html = client.get(reverse("clientes:agendamentos", args=[msps.cliente_a.pk])).content.decode()
     assert "Todo dia 5, às 09:00" in html and "Novo agendamento" not in html and "Pausar" not in html
     args = [msps.cliente_a.pk, a.pk]
     assert client.get(reverse("envios_cliente:novo", args=[msps.cliente_a.pk])).status_code == 403
@@ -182,7 +182,7 @@ def test_msp_a_nao_alcanca_agendamento_do_b(msps, entrar_como):
         assert client.get(reverse(f"envios_cliente:{nome}", args=[msps.cliente_a.pk, b.pk])).status_code == 404
     assert client.post(reverse("envios_cliente:pausar", args=[msps.cliente_a.pk, b.pk]),
                        {"ativo": "0"}).status_code == 404
-    html = client.get(reverse("clientes:detalhe", args=[msps.cliente_a.pk])).content.decode()
+    html = client.get(reverse("clientes:agendamentos", args=[msps.cliente_a.pk])).content.decode()
     assert "diretor@escola.com" not in html
     assert agendamentos_de(msps.org_a) == [] and agendamentos_de(msps.org_b)[0].ativo
     with connection.cursor() as cur:

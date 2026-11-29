@@ -9,7 +9,7 @@
     {% csrf_token %}
     <div class="botoes">
       <button type="submit" class="perigo">Excluir o agendamento</button>
-      <a href="{% url 'clientes:detalhe' cliente.pk %}">Cancelar</a>
+      <a href="{% url 'clientes:agendamentos' cliente.pk %}">Cancelar</a>
     </div>
   </form>
 {% endblock %}

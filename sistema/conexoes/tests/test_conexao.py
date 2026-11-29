@@ -82,6 +82,11 @@ def consoles_de(org, cliente):
         return {c.host_id: c for c in Console.objects.filter(cliente=cliente)}
 
 
+def acompanhar(org, cliente, host_id):
+    with contexto(organizacao_id=org.pk):
+        Console.objects.filter(cliente=cliente, host_id=host_id).update(acompanhar=True)
+
+
 def chave_de(org, cliente):
     with contexto(organizacao_id=org.pk):
         return ChaveUniFi.objects.get(cliente=cliente)
@@ -110,7 +115,7 @@ def clicar_testar(client, cliente):
     rodar_fila()
     if resposta.status_code != 200:
         return resposta
-    pagina = client.get(reverse("clientes:detalhe", args=[cliente.pk]))
+    pagina = client.get(reverse("clientes:conexao", args=[cliente.pk]))
     pagina.content = resposta.content + pagina.content   # mensagens do clique + página atualizada
     return pagina
 
@@ -131,8 +136,9 @@ def test_testar_conexao_funciona_e_traz_os_consoles(com_chaves, entrar_como, uni
 
     consoles = consoles_de(msps.org_a, msps.cliente_a)
     assert set(consoles) == {"udr:1", "antigo:2"}
-    assert consoles["udr:1"].acompanhar is True       # conectado: entra acompanhado
-    assert consoles["antigo:2"].acompanhar is False   # desconectado: entra sem acompanhar
+    # Nenhum entra acompanhado: quem escolhe é o MSP, na tela de Conexão.
+    assert consoles["udr:1"].acompanhar is False and consoles["antigo:2"].acompanhar is False
+    assert "Nada é coletado até lá" in html
     assert consoles["udr:1"].modelo == "UniFi Dream Router"
     assert consoles["udr:1"].versao_network == "10.5.67"
 
@@ -208,7 +214,7 @@ def test_leitura_nao_testa_e_nao_ve_o_botao(com_chaves, entrar_como, unifi):
     client = entrar_como(com_chaves.leitor_a)
     assert client.post(reverse("conexoes:testar", args=[com_chaves.cliente_a.pk])).status_code == 403
     assert unifi.chaves_usadas == []
-    html = client.get(reverse("clientes:detalhe", args=[com_chaves.cliente_a.pk])).content.decode()
+    html = client.get(reverse("clientes:conexao", args=[com_chaves.cliente_a.pk])).content.decode()
     assert "Testar conexão" not in html
 
 
@@ -223,6 +229,7 @@ def test_testar_so_por_post(com_chaves, entrar_como, unifi):
 def test_console_que_some_fica_marcado_e_volta(com_chaves, entrar_como, unifi):
     client = entrar_como(com_chaves.admin_a)
     clicar_testar(client, com_chaves.cliente_a)
+    acompanhar(com_chaves.org_a, com_chaves.cliente_a, "udr:1")
 
     unifi.hosts = [ANTIGO]
     html = clicar_testar(client, com_chaves.cliente_a).content.decode()
@@ -240,22 +247,23 @@ def test_console_que_some_fica_marcado_e_volta(com_chaves, entrar_como, unifi):
 def test_acompanhar_escolhido_nao_muda_com_novo_teste(com_chaves, entrar_como, unifi):
     client = entrar_como(com_chaves.admin_a)
     clicar_testar(client, com_chaves.cliente_a)
-    with contexto(organizacao_id=com_chaves.org_a.pk):
-        Console.objects.filter(host_id="udr:1").update(acompanhar=False)
+    acompanhar(com_chaves.org_a, com_chaves.cliente_a, "udr:1")
     clicar_testar(client, com_chaves.cliente_a)
-    assert consoles_de(com_chaves.org_a, com_chaves.cliente_a)["udr:1"].acompanhar is False
+    consoles = consoles_de(com_chaves.org_a, com_chaves.cliente_a)
+    assert consoles["udr:1"].acompanhar is True and consoles["antigo:2"].acompanhar is False
 
 
-def test_mesmo_console_em_dois_clientes_da_organizacao_so_acompanha_no_primeiro(com_chaves, entrar_como, unifi):
+def test_mesmo_console_em_dois_clientes_da_organizacao_so_acompanha_em_um(com_chaves, entrar_como, unifi):
     msps = com_chaves
     with contexto(organizacao_id=msps.org_a.pk):
         outro = Cliente.objects.create(nome="Filial do A")
     criar_chave(msps.org_a, outro, "mesmaContaEmOutroCliente-0000")
     client = entrar_como(msps.admin_a)
     clicar_testar(client, msps.cliente_a)
-    clicar_testar(client, outro)
-    assert consoles_de(msps.org_a, msps.cliente_a)["udr:1"].acompanhar is True
+    acompanhar(msps.org_a, msps.cliente_a, "udr:1")
+    html = clicar_testar(client, outro).content.decode()
     assert consoles_de(msps.org_a, outro)["udr:1"].acompanhar is False
+    assert "Acompanhado em Padaria do A" in html
 
     # O banco também recusa os dois acompanhados ao mesmo tempo.
     with contexto(organizacao_id=msps.org_a.pk):
@@ -266,6 +274,8 @@ def test_mesmo_console_em_dois_clientes_da_organizacao_so_acompanha_no_primeiro(
 def test_mesmo_console_em_organizacoes_diferentes_nao_conflita(com_chaves, entrar_como, unifi):
     clicar_testar(entrar_como(com_chaves.admin_a), com_chaves.cliente_a)
     clicar_testar(entrar_como(com_chaves.admin_b), com_chaves.cliente_b)
+    acompanhar(com_chaves.org_a, com_chaves.cliente_a, "udr:1")
+    acompanhar(com_chaves.org_b, com_chaves.cliente_b, "udr:1")
     assert consoles_de(com_chaves.org_a, com_chaves.cliente_a)["udr:1"].acompanhar is True
     assert consoles_de(com_chaves.org_b, com_chaves.cliente_b)["udr:1"].acompanhar is True
 
@@ -283,7 +293,7 @@ def test_consoles_de_b_nao_aparecem_para_a(com_chaves, entrar_como, unifi):
     unifi.hosts = [host("so-do-b:9", "Console da Escola")]
     clicar_testar(entrar_como(com_chaves.admin_b), com_chaves.cliente_b)
     html = entrar_como(com_chaves.admin_a).get(
-        reverse("clientes:detalhe", args=[com_chaves.cliente_a.pk])
+        reverse("clientes:conexao", args=[com_chaves.cliente_a.pk])
     ).content.decode()
     assert "Console da Escola" not in html
     with contexto(organizacao_id=com_chaves.org_a.pk):
@@ -358,7 +368,7 @@ def test_clique_so_enfileira_e_a_pagina_acompanha(com_chaves, entrar_como, unifi
     client.post(reverse("conexoes:testar", args=args))
     assert unifi.chaves_usadas == []                       # nada foi para a UniFi na requisição
     assert chave_de(com_chaves.org_a, com_chaves.cliente_a).teste_pendente
-    html = client.get(reverse("clientes:detalhe", args=args)).content.decode()
+    html = client.get(reverse("clientes:conexao", args=args)).content.decode()
     assert "Testando a conexão com a UniFi" in html and reverse("conexoes:situacao_teste", args=args) in html
     assert client.get(reverse("conexoes:situacao_teste", args=args)).status_code == 200
     rodar_fila()
@@ -388,3 +398,29 @@ def test_chave_apagada_antes_do_teste_rodar(com_chaves, entrar_como, unifi):
 def test_situacao_do_teste_de_b_nao_abre_para_a(com_chaves, entrar_como):
     url = reverse("conexoes:situacao_teste", args=[com_chaves.cliente_b.pk])
     assert entrar_como(com_chaves.admin_a).get(url).status_code == 404
+
+
+# Conectar: salvar a chave já testa ----------------------------------------------------
+
+def test_salvar_a_chave_ja_testa_e_mostra_os_consoles_para_escolher(msps, entrar_como, unifi):
+    client = entrar_como(msps.admin_a)
+    resposta = client.post(reverse("conexoes:chave", args=[msps.cliente_a.pk]), {"chave": CHAVE_A}, follow=True)
+    html = resposta.content.decode()
+    assert "Chave salva. Buscando os consoles da conta na UniFi." in html
+    assert "Testando a conexão com a UniFi" in html      # a tela acompanha o teste
+    assert chave_de(msps.org_a, msps.cliente_a).teste_pedido_em is not None
+
+    rodar_fila()
+    html = client.get(reverse("clientes:conexao", args=[msps.cliente_a.pk])).content.decode()
+    assert "UDR Lab" in html and "Nada é coletado até lá" in html
+    assert unifi.chaves_usadas == [CHAVE_A]
+    assert len(eventos_de_teste(msps.org_a)) == 1
+    assert not any(c.acompanhar for c in consoles_de(msps.org_a, msps.cliente_a).values())
+
+
+def test_salvar_a_chave_no_limite_de_testes_salva_e_avisa(msps, entrar_como, unifi, monkeypatch):
+    monkeypatch.setattr("conexoes.servicos.reservar_teste", lambda org_id: False)
+    resposta = entrar_como(msps.admin_a).post(
+        reverse("conexoes:chave", args=[msps.cliente_a.pk]), {"chave": CHAVE_A}, follow=True)
+    assert "Chave salva. Muitos testes seguidos." in resposta.content.decode()
+    assert chave_de(msps.org_a, msps.cliente_a).teste_pedido_em is None

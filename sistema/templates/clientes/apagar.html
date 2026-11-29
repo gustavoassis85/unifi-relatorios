@@ -9,7 +9,7 @@
     {% csrf_token %}
     <div class="botoes">
       <button type="submit" class="perigo">Apagar {{ cliente.nome }}</button>
-      <a href="{% url 'clientes:lista' %}">Cancelar</a>
+      <a href="{% url 'clientes:ajustes' cliente.pk %}">Cancelar</a>
     </div>
   </form>
 {% endblock %}

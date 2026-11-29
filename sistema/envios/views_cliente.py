@@ -39,6 +39,11 @@ def _do_cliente(pk, agendamento_pk):
 
 
 def _voltar(cliente):
+    return redirect("clientes:agendamentos", pk=cliente.pk)
+
+
+def _voltar_ao_dashboard(cliente):
+    # O histórico de relatórios (com o "Reenviar") fica no Dashboard.
     return redirect("clientes:detalhe", pk=cliente.pk)
 
 
@@ -112,15 +117,15 @@ def reenviar(request, pk, relatorio_pk):
     agendamento = relatorio.agendamento
     if agendamento is None or not agendamento.destinatarios:
         messages.error(request, "Este relatório não tem agendamento com destinatários para reenviar.")
-        return _voltar(cliente)
+        return _voltar_ao_dashboard(cliente)
     if Envio.objects.filter(relatorio=relatorio, situacao=SituacaoEnvio.PENDENTE).exists():
         messages.error(request, "Este relatório já está sendo enviado.")
-        return _voltar(cliente)
+        return _voltar_ao_dashboard(cliente)
     ultimas_24h = Envio.objects.filter(relatorio=relatorio, criado_em__gte=timezone.now() - timedelta(days=1))
     if ultimas_24h.count() >= MAX_ENVIOS_POR_DIA:
         messages.error(request, f"Este relatório já foi enviado {MAX_ENVIOS_POR_DIA} vezes nas últimas 24 horas. "
                                 "Tente de novo amanhã.")
-        return _voltar(cliente)
+        return _voltar_ao_dashboard(cliente)
     envio = criar_envio(relatorio, agendamento.destinatarios, pedido_por=request.user)
     registrar(request, Acao.RELATORIO_REENVIADO, cliente_id=cliente.pk, relatorio_id=relatorio.pk,
               periodo=relatorio.rotulo, destinatarios=len(envio.destinatarios))
@@ -128,4 +133,4 @@ def reenviar(request, pk, relatorio_pk):
         messages.error(request, f"Não enviado: {envio.motivo}")
     else:
         messages.success(request, "Reenvio na fila. O resultado aparece no histórico.")
-    return _voltar(cliente)
+    return _voltar_ao_dashboard(cliente)

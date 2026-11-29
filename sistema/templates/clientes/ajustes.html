@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block head_title %}Ajustes · {{ cliente.nome }}{% endblock %}
+{% block titulo_tela %}{{ cliente.nome }}{% endblock %}
+{% block content %}
+  <div class="cabecalho">
+    <h1>Ajustes</h1>
+  </div>
+  <section class="bloco estreito">
+    <h2>Nome do cliente</h2>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "_campos.html" %}
+      <div class="botoes"><button type="submit">Salvar nome</button></div>
+    </form>
+  </section>
+  <section class="bloco estreito">
+    <h2>Apagar cliente</h2>
+    <p>Apaga o cliente com a chave da UniFi, os consoles, as coletas, os relatórios e os agendamentos dele. Não tem como desfazer.</p>
+    <div class="botoes"><a class="botao perigo" href="{% url 'clientes:apagar' cliente.pk %}">Apagar {{ cliente.nome }}</a></div>
+  </section>
+{% endblock %}

@@ -1,10 +1,11 @@
-"""Relatórios na página do cliente: gerar, histórico, ver e baixar o PDF."""
+"""Relatórios no Dashboard do cliente: gerar, ver na tela, exportar PDF e HTML, histórico."""
 from datetime import timedelta
 
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from auditoria.models import Acao
@@ -15,12 +16,13 @@ from organizacoes.permissoes import exige
 
 from .models import Relatorio, SituacaoRelatorio
 from .periodos import PeriodoInvalido, opcoes, resolver
-from .servicos import nome_do_pdf
+from .servicos import nome_do_html, nome_do_pdf
 from .tarefas import enfileirar_relatorio
 
-# O HTML do relatório tem estilos embutidos e nenhum script: esta CSP só libera isso.
+# O HTML do relatório tem estilos embutidos e nenhum script: esta CSP só libera isso. Só o próprio
+# sistema pode pôr o relatório numa moldura (o Dashboard, que ainda usa sandbox sem permissões).
 CSP_RELATORIO = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; "
-                 "form-action 'none'; frame-ancestors 'none'")
+                 "form-action 'none'; frame-ancestors 'self'")
 HISTORICO = 20
 # A geração leva segundos; "gerando" há mais que isso é trabalhador que caiu no meio.
 GERANDO_NO_MAXIMO = timedelta(minutes=15)
@@ -59,6 +61,14 @@ def historico(cliente):
     return relatorios
 
 
+def relatorio_em_tela(cliente, pedido=None):
+    """O relatório pronto que o Dashboard mostra: o pedido (?relatorio=N), se for pronto e deste
+    cliente; senão, o mais recente pronto. Sem o HTML e o PDF (a moldura busca o HTML à parte)."""
+    prontos = Relatorio.objects.filter(cliente=cliente, situacao=SituacaoRelatorio.PRONTO).defer("html", "pdf")
+    escolhido = prontos.filter(pk=int(pedido)).first() if str(pedido or "").isdecimal() else None
+    return escolhido or prontos.first()
+
+
 def contexto_relatorios(cliente):
     _encerrar_travados(cliente)
     _encerrar_envios_travados(cliente)
@@ -67,10 +77,9 @@ def contexto_relatorios(cliente):
                      .only("higiene", "pronto_em", "rotulo").first())
     return {
         "relatorios": relatorios,
-        # A tela se atualiza sozinha enquanto gera ou enquanto a 1ª tentativa de envio não terminou.
-        "gerando": any(r.situacao == SituacaoRelatorio.GERANDO
-                       or (r.envio and r.envio.situacao == "pendente" and r.envio.tentativas == 0)
-                       for r in relatorios),
+        "gerando_agora": next((r for r in relatorios if r.situacao == SituacaoRelatorio.GERANDO), None),
+        # O histórico se atualiza sozinho enquanto a 1ª tentativa de envio por e-mail não terminou.
+        "enviando": any(r.envio and r.envio.situacao == "pendente" and r.envio.tentativas == 0 for r in relatorios),
         "opcoes_periodo": opcoes(),
         "higiene": ultimo_pronto.higiene if ultimo_pronto else [],
         "higiene_de": ultimo_pronto,
@@ -111,12 +120,30 @@ def gerar(request, pk):
 
 @exige(papeis.pode_ver_clientes)
 def lista(request, pk):
-    """Bloco do histórico (a página do cliente atualiza este pedaço enquanto há relatório gerando)."""
+    """Bloco do histórico (o Dashboard atualiza este pedaço enquanto um envio por e-mail roda)."""
     cliente = get_object_or_404(Cliente.objects, pk=pk)
-    return render(request, "relatorios/_historico.html", {"cliente": cliente, **contexto_relatorios(cliente)})
+    em_tela = relatorio_em_tela(cliente, request.GET.get("relatorio"))
+    return render(request, "relatorios/_historico.html",
+                  {"cliente": cliente, "em_tela": em_tela, **contexto_relatorios(cliente)})
 
 
 @exige(papeis.pode_ver_clientes)
+@require_http_methods(["GET"])
+def situacao(request, pk):
+    """Aviso "Gerando…" do Dashboard, consultado enquanto o relatório é gerado. Ao terminar,
+    recarrega a página inteira para mostrar o relatório novo."""
+    cliente = get_object_or_404(Cliente.objects, pk=pk)
+    _encerrar_travados(cliente)
+    gerando = Relatorio.objects.filter(cliente=cliente, situacao=SituacaoRelatorio.GERANDO).defer("html", "pdf").first()
+    if gerando is None:
+        resposta = HttpResponse(status=204)
+        resposta["HX-Refresh"] = "true"
+        return resposta
+    return render(request, "relatorios/_gerando.html", {"cliente": cliente, "gerando_agora": gerando})
+
+
+@exige(papeis.pode_ver_clientes)
+@xframe_options_sameorigin
 def ver(request, pk, relatorio_pk):
     _cliente, relatorio = _relatorio_pronto(pk, relatorio_pk)
     resposta = HttpResponse(relatorio.html, content_type="text/html; charset=utf-8")
@@ -134,5 +161,19 @@ def baixar(request, pk, relatorio_pk):
     resposta["Cache-Control"] = SEM_CACHE
     resposta["Content-Disposition"] = f'attachment; filename="{nome_do_pdf(cliente, relatorio)}"'
     registrar(request, Acao.RELATORIO_BAIXADO, cliente_id=cliente.pk, cliente=cliente.nome,
-              relatorio_id=relatorio.pk, periodo=relatorio.rotulo)
+              relatorio_id=relatorio.pk, periodo=relatorio.rotulo, formato="pdf")
+    return resposta
+
+
+@exige(papeis.pode_ver_clientes)
+def baixar_html(request, pk, relatorio_pk):
+    """Exportar HTML: o mesmo arquivo que aparece na tela, para abrir em qualquer navegador."""
+    cliente, relatorio = _relatorio_pronto(pk, relatorio_pk)
+    resposta = HttpResponse(relatorio.html, content_type="text/html; charset=utf-8")
+    resposta["Cache-Control"] = SEM_CACHE
+    resposta["Content-Disposition"] = f'attachment; filename="{nome_do_html(cliente, relatorio)}"'
+    resposta["Content-Security-Policy"] = CSP_RELATORIO
+    resposta._csp_exempt = True
+    registrar(request, Acao.RELATORIO_BAIXADO, cliente_id=cliente.pk, cliente=cliente.nome,
+              relatorio_id=relatorio.pk, periodo=relatorio.rotulo, formato="html")
     return resposta

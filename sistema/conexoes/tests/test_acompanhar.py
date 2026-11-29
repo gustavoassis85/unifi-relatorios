@@ -1,4 +1,4 @@
-"""Ligar e desligar o "acompanhar" de cada console."""
+"""Escolher quais consoles da conta o cliente acompanha (caixas de marcar na tela de Conexão)."""
 import pytest
 from django.urls import reverse
 
@@ -10,10 +10,11 @@ from organizacoes.isolamento import contexto
 pytestmark = pytest.mark.django_db
 
 
-def criar_console(org, cliente, host_id, nome, acompanhar=False, na_conta=True):
+def criar_console(org, cliente, host_id, nome, acompanhar=False, na_conta=True, conectado=None):
     with contexto(organizacao_id=org.pk):
         return Console.objects.create(
-            cliente=cliente, host_id=host_id, nome=nome, conectado=na_conta,
+            cliente=cliente, host_id=host_id, nome=nome,
+            conectado=na_conta if conectado is None else conectado,
             acompanhar=acompanhar, na_conta=na_conta,
         )
 
@@ -23,12 +24,17 @@ def recarregar(org, console):
         return Console.objects.get(pk=console.pk)
 
 
-def mudar(client, cliente, console, ligar):
+def escolher(client, cliente, *consoles, follow=True):
+    """Envia a escolha com estes consoles marcados (os outros do cliente ficam desmarcados)."""
     return client.post(
-        reverse("conexoes:acompanhar", args=[cliente.pk, console.pk]),
-        {"acompanhar": "1" if ligar else "0"},
-        follow=True,
+        reverse("conexoes:escolher", args=[cliente.pk]),
+        {"acompanhar": [str(c.pk) for c in consoles]},
+        follow=follow,
     )
+
+
+def pagina(client, cliente):
+    return client.get(reverse("clientes:conexao", args=[cliente.pk])).content.decode()
 
 
 def eventos(org):
@@ -38,6 +44,15 @@ def eventos(org):
                 acao__in=[Acao.CONSOLE_ACOMPANHADO, Acao.CONSOLE_NAO_ACOMPANHADO]
             ).order_by("criado_em")
         )
+
+
+def caixa(html, console):
+    """O <input> de caixa de marcar do console, ou "" se a tela não mostra caixa para ele."""
+    marca = f'id="console-{console.pk}"'
+    if marca not in html:
+        return ""
+    inicio = html.rindex("<input", 0, html.index(marca))
+    return html[inicio:html.index(">", inicio) + 1]
 
 
 @pytest.fixture
@@ -50,101 +65,153 @@ def cenario(msps):
 
 
 @pytest.mark.parametrize("quem", ["admin_a", "operador_a"])
-def test_liga_e_desliga(cenario, entrar_como, quem):
+def test_troca_a_escolha_numa_vez_so(cenario, entrar_como, quem):
     client = entrar_como(getattr(cenario, quem))
-    html = mudar(client, cenario.cliente_a, cenario.antigo, True).content.decode()
-    assert "Console antigo passou a ser acompanhado." in html
+    html = escolher(client, cenario.cliente_a, cenario.antigo).content.decode()
+    assert "Passou a acompanhar: Console antigo." in html
+    assert "Deixou de acompanhar: UDR Lab." in html
     assert recarregar(cenario.org_a, cenario.antigo).acompanhar is True
-
-    html = mudar(client, cenario.cliente_a, cenario.udr, False).content.decode()
-    assert "UDR Lab deixou de ser acompanhado." in html
     assert recarregar(cenario.org_a, cenario.udr).acompanhar is False
 
-    ligou, desligou = eventos(cenario.org_a)
+    desligou, ligou = eventos(cenario.org_a)   # desliga antes de ligar
+    assert desligou.acao == Acao.CONSOLE_NAO_ACOMPANHADO
     assert ligou.acao == Acao.CONSOLE_ACOMPANHADO
     assert ligou.detalhes == {
         "cliente_id": cenario.cliente_a.pk, "cliente": "Padaria do A",
         "host_id": "antigo:2", "console": "Console antigo",
     }
-    assert desligou.acao == Acao.CONSOLE_NAO_ACOMPANHADO
 
 
-def test_pedir_o_que_ja_esta_nao_registra_nada(cenario, entrar_como):
-    mudar(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.udr, True)
+def test_pode_marcar_mais_de_um(cenario, entrar_como):
+    escolher(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.udr, cenario.antigo)
+    assert recarregar(cenario.org_a, cenario.udr).acompanhar is True
+    assert recarregar(cenario.org_a, cenario.antigo).acompanhar is True
+
+
+def test_desmarcar_tudo_para_de_acompanhar(cenario, entrar_como):
+    escolher(entrar_como(cenario.admin_a), cenario.cliente_a)
+    assert recarregar(cenario.org_a, cenario.udr).acompanhar is False
+
+
+def test_mandar_o_que_ja_esta_nao_registra_nada(cenario, entrar_como):
+    escolher(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.udr)
     assert eventos(cenario.org_a) == []
+
+
+def test_volta_para_a_conexao(cenario, entrar_como):
+    resposta = escolher(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.udr, follow=False)
+    assert resposta.status_code == 302
+    assert resposta["Location"] == reverse("clientes:conexao", args=[cenario.cliente_a.pk])
 
 
 def test_console_que_sumiu_da_conta_nao_pode_ser_ligado(cenario, entrar_como):
     client = entrar_como(cenario.admin_a)
-    html = mudar(client, cenario.cliente_a, cenario.sumido, True).content.decode()
+    html = escolher(client, cenario.cliente_a, cenario.udr, cenario.sumido).content.decode()
     assert "não aparece mais na conta" in html
     assert recarregar(cenario.org_a, cenario.sumido).acompanhar is False
-    detalhe = client.get(reverse("clientes:detalhe", args=[cenario.cliente_a.pk])).content.decode()
-    assert reverse("conexoes:acompanhar", args=[cenario.cliente_a.pk, cenario.sumido.pk]) not in detalhe
+    assert caixa(pagina(client, cenario.cliente_a), cenario.sumido) == ""
 
 
 def test_console_que_sumiu_pode_ser_desligado(cenario, entrar_como):
     with contexto(organizacao_id=cenario.org_a.pk):
         Console.objects.filter(pk=cenario.udr.pk).update(na_conta=False)
-    mudar(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.udr, False)
+    client = entrar_como(cenario.admin_a)
+    assert "checked" in caixa(pagina(client, cenario.cliente_a), cenario.udr)
+    escolher(client, cenario.cliente_a)
     assert recarregar(cenario.org_a, cenario.udr).acompanhar is False
 
 
-def test_console_acompanhado_em_outro_cliente_avisa_qual(cenario, entrar_como):
+def test_console_acompanhado_em_outro_cliente_aparece_sem_caixa_e_avisa_qual(cenario, entrar_como):
     with contexto(organizacao_id=cenario.org_a.pk):
         filial = Cliente.objects.create(nome="Filial do A")
     repetido = criar_console(cenario.org_a, filial, "udr:1", "UDR Lab")
-    html = mudar(entrar_como(cenario.admin_a), filial, repetido, True).content.decode()
+    client = entrar_como(cenario.admin_a)
+    html = pagina(client, filial)
+    assert caixa(html, repetido) == "" and "Acompanhado em Padaria do A" in html
+
+    # Mesmo forçando o envio, não liga.
+    html = escolher(client, filial, repetido).content.decode()
     assert "UDR Lab já é acompanhado no cliente Padaria do A." in html
     assert recarregar(cenario.org_a, repetido).acompanhar is False
 
     # Depois de desligar no primeiro cliente, dá para ligar no segundo.
-    client = entrar_como(cenario.admin_a)
-    mudar(client, cenario.cliente_a, cenario.udr, False)
-    mudar(client, filial, repetido, True)
+    escolher(client, cenario.cliente_a)
+    escolher(client, filial, repetido)
     assert recarregar(cenario.org_a, repetido).acompanhar is True
 
 
-def test_leitura_nao_muda_nem_ve_os_botoes(cenario, entrar_como):
+def test_leitura_nao_muda_nem_ve_as_caixas(cenario, entrar_como):
     client = entrar_como(cenario.leitor_a)
-    resposta = client.post(
-        reverse("conexoes:acompanhar", args=[cenario.cliente_a.pk, cenario.antigo.pk]), {"acompanhar": "1"}
-    )
-    assert resposta.status_code == 403
+    assert escolher(client, cenario.cliente_a, cenario.antigo, follow=False).status_code == 403
     assert recarregar(cenario.org_a, cenario.antigo).acompanhar is False
-    html = client.get(reverse("clientes:detalhe", args=[cenario.cliente_a.pk])).content.decode()
-    assert "/acompanhar/" not in html
-    assert "Deixar de acompanhar" not in html
+    html = pagina(client, cenario.cliente_a)
+    assert 'type="checkbox"' not in html and "Acompanhar os marcados" not in html
 
 
 def test_so_por_post(cenario, entrar_como):
-    url = reverse("conexoes:acompanhar", args=[cenario.cliente_a.pk, cenario.antigo.pk])
+    url = reverse("conexoes:escolher", args=[cenario.cliente_a.pk])
     assert entrar_como(cenario.admin_a).get(url).status_code == 405
+
+
+# Primeira escolha ----------------------------------------------------------------
+
+def test_primeira_escolha_pede_para_marcar_e_sugere_o_unico_conectado(msps, entrar_como):
+    udr = criar_console(msps.org_a, msps.cliente_a, "udr:1", "UDR Lab")
+    antigo = criar_console(msps.org_a, msps.cliente_a, "antigo:2", "Console antigo", conectado=False)
+    html = pagina(entrar_como(msps.admin_a), msps.cliente_a)
+    assert "Nada é coletado até lá" in html
+    assert "checked" in caixa(html, udr)
+    assert "checked" not in caixa(html, antigo)
+
+
+def test_primeira_escolha_com_dois_conectados_nao_sugere_nenhum(msps, entrar_como):
+    um = criar_console(msps.org_a, msps.cliente_a, "um:1", "Matriz")
+    dois = criar_console(msps.org_a, msps.cliente_a, "dois:2", "Filial")
+    html = pagina(entrar_como(msps.admin_a), msps.cliente_a)
+    assert "checked" not in caixa(html, um) and "checked" not in caixa(html, dois)
+
+
+def test_com_console_acompanhado_nao_pede_escolha(cenario, entrar_como):
+    assert "Nada é coletado até lá" not in pagina(entrar_como(cenario.admin_a), cenario.cliente_a)
 
 
 # Isolamento ------------------------------------------------------------------------
 
-def test_admin_de_a_nao_mexe_em_console_de_b(cenario, entrar_como):
+def test_numero_de_console_de_outra_organizacao_e_ignorado(cenario, entrar_como):
     client = entrar_como(cenario.admin_a)
-    pelo_cliente_b = reverse("conexoes:acompanhar", args=[cenario.cliente_b.pk, cenario.do_b.pk])
-    pelo_cliente_a = reverse("conexoes:acompanhar", args=[cenario.cliente_a.pk, cenario.do_b.pk])
-    assert client.post(pelo_cliente_b, {"acompanhar": "0"}).status_code == 404
-    assert client.post(pelo_cliente_a, {"acompanhar": "0"}).status_code == 404
+    escolher(client, cenario.cliente_a, cenario.udr, cenario.do_b)
     assert recarregar(cenario.org_b, cenario.do_b).acompanhar is True
     assert eventos(cenario.org_b) == []
 
 
-def test_console_de_outro_cliente_da_mesma_organizacao_pela_url_errada(cenario, entrar_como):
+def test_admin_de_a_nao_escolhe_pelo_cliente_de_b(cenario, entrar_como):
+    resposta = escolher(entrar_como(cenario.admin_a), cenario.cliente_b, follow=False)
+    assert resposta.status_code == 404
+    assert recarregar(cenario.org_b, cenario.do_b).acompanhar is True
+
+
+def test_console_de_outro_cliente_da_mesma_organizacao_e_ignorado(cenario, entrar_como):
     with contexto(organizacao_id=cenario.org_a.pk):
         filial = Cliente.objects.create(nome="Filial do A")
-    url = reverse("conexoes:acompanhar", args=[filial.pk, cenario.udr.pk])
-    assert entrar_como(cenario.admin_a).post(url, {"acompanhar": "0"}).status_code == 404
+    filial_console = criar_console(cenario.org_a, filial, "filial:5", "Console da filial")
+    # Pela URL da filial, mandando o console da Padaria: nada muda na Padaria.
+    escolher(entrar_como(cenario.admin_a), filial, cenario.udr)
     assert recarregar(cenario.org_a, cenario.udr).acompanhar is True
+    assert recarregar(cenario.org_a, filial_console).acompanhar is False
 
 
 def test_aviso_de_outro_cliente_nunca_cita_cliente_de_outra_organizacao(cenario, entrar_como):
     # O MSP B acompanha um console com o mesmo hostId; para o A, isso não existe.
     criar_console(cenario.org_b, cenario.cliente_b, "antigo:2", "Console antigo", acompanhar=True)
-    html = mudar(entrar_como(cenario.admin_a), cenario.cliente_a, cenario.antigo, True).content.decode()
+    client = entrar_como(cenario.admin_a)
+    assert "Escola do B" not in pagina(client, cenario.cliente_a)
+    html = escolher(client, cenario.cliente_a, cenario.udr, cenario.antigo).content.decode()
     assert "Escola do B" not in html
     assert recarregar(cenario.org_a, cenario.antigo).acompanhar is True
+
+
+def test_valor_estranho_nas_caixas_e_ignorado_sem_erro(cenario, entrar_como):
+    url = reverse("conexoes:escolher", args=[cenario.cliente_a.pk])
+    resposta = entrar_como(cenario.admin_a).post(url, {"acompanhar": ["²", "abc", "99999999999999999999", ""]})
+    assert resposta.status_code == 302
+    assert recarregar(cenario.org_a, cenario.udr).acompanhar is False
