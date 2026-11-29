@@ -79,14 +79,16 @@ Criar o dono da plataforma (você). Pede e-mail e senha (mínimo de 12 caractere
 ## 3. Subir o sistema
 
 ```powershell
-.\.venv\Scripts\python.exe manage.py runserver --insecure
+.\.venv\Scripts\python.exe manage.py runserver 8080 --insecure
 ```
 
-Abra http://localhost:8000 no navegador. Use `localhost`, não `127.0.0.1`: os cookies são do tipo seguro e os navegadores só aceitam isso por http no endereço `localhost`.
+Abra http://localhost:8080 no navegador. Use `localhost`, não `127.0.0.1`: os cookies são do tipo seguro e os navegadores só aceitam isso por http no endereço `localhost`.
 
 O `--insecure` só serve para o servidor de desenvolvimento entregar o CSS e o HTMX com o DEBUG desligado. Não é usado em produção. Para parar o servidor: `Ctrl+C`.
 
-O admin do Django (onde o dono cria organizações) fica no endereço da linha `DJANGO_ADMIN_URL` do `.env`, por exemplo http://localhost:8000/plataforma-xxxxxxxxxxxx/. Para ver só esse valor:
+Se aparecer "You don't have permission to access that port", o Windows reservou essa porta para ele mesmo (acontece depois de atualizações, por causa do Hyper-V, WSL ou Docker). Veja as faixas reservadas com `netsh interface ipv4 show excludedportrange protocol=tcp` e use uma porta fora delas no lugar da 8080. Em 29/11/2026 a 8000 passou a ficar reservada nesta máquina.
+
+O admin do Django (onde o dono cria organizações) fica no endereço da linha `DJANGO_ADMIN_URL` do `.env`, por exemplo http://localhost:8080/plataforma-xxxxxxxxxxxx/. Para ver só esse valor:
 
 ```powershell
 Select-String -Path .env -Pattern '^DJANGO_ADMIN_URL='
@@ -121,7 +123,7 @@ Os testes criam um banco temporário no PostgreSQL (nunca no SQLite), rodam cone
 
 Precisa de um app autenticador no celular (Google Authenticator, Microsoft Authenticator ou similar).
 
-1. Entre em http://localhost:8000 com o e-mail e a senha do dono. O sistema pede para configurar o MFA: confirme a senha, leia o QR code com o app, digite o código e guarde os códigos de recuperação.
+1. Entre em http://localhost:8080 com o e-mail e a senha do dono. O sistema pede para configurar o MFA: confirme a senha, leia o QR code com o app, digite o código e guarde os códigos de recuperação.
 2. Abra o admin do Django (endereço do `DJANGO_ADMIN_URL`). Em Organizações, crie "MSP Teste A" com o primeiro admin (e-mail e senha inicial). Depois crie "MSP Teste B" com outro admin.
 3. Saia. Entre como o admin do MSP A: configure o MFA dele (outra conta no app autenticador), cadastre dois clientes e, em Usuários, cadastre um operador e um usuário de leitura.
 4. Saia e entre como o admin do MSP B: configure o MFA e cadastre um cliente. Confira que os clientes e usuários do MSP A não aparecem.
