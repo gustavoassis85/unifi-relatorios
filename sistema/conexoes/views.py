@@ -39,7 +39,7 @@ def salvar(request, pk):
             final=chave.final,
         )
         messages.success(request, "Chave salva." if nova else "Chave trocada.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     titulo = f"Trocar a chave da UniFi de {cliente.nome}" if chave else f"Cadastrar a chave da UniFi de {cliente.nome}"
     return render(
         request, "conexoes/chave_form.html", {"form": form, "cliente": cliente, "chave": chave, "titulo": titulo}
@@ -52,13 +52,13 @@ def apagar(request, pk):
     cliente = get_object_or_404(Cliente.objects, pk=pk)
     chave = chave_do_cliente(cliente)
     if chave is None:
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     if request.method == "POST":
         final = chave.final
         chave.delete()
         registrar(request, Acao.CHAVE_APAGADA, cliente_id=cliente.pk, cliente=cliente.nome, final=final)
         messages.success(request, f"Chave de {cliente.nome} apagada.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     return render(request, "conexoes/chave_apagar.html", {"cliente": cliente, "chave": chave})
 
 
@@ -71,11 +71,11 @@ def testar(request, pk):
     chave = chave_do_cliente(cliente)
     if chave is None:
         messages.error(request, "Cadastre a chave da UniFi antes de testar.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     erro = pedir_teste(chave, request.user)
     if erro:
         messages.error(request, erro)
-    return redirect("clientes:detalhe", pk=cliente.pk)
+    return redirect("clientes:conexao", pk=cliente.pk)
 
 
 @exige(papeis.pode_ver_clientes)
@@ -107,10 +107,10 @@ def acompanhar(request, pk, console_pk):
     nome = str(console)
 
     if ligar == console.acompanhar:
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
     if ligar and not console.na_conta:
         messages.error(request, f"{nome} não aparece mais na conta da UniFi deste cliente; não dá para acompanhar.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
 
     def ja_acompanhado_em():
         outro = (
@@ -123,7 +123,7 @@ def acompanhar(request, pk, console_pk):
 
     if ligar and (outro_cliente := ja_acompanhado_em()):
         messages.error(request, f"{nome} já é acompanhado no cliente {outro_cliente}. Deixe de acompanhar lá primeiro.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
 
     console.acompanhar = ligar
     try:
@@ -131,7 +131,7 @@ def acompanhar(request, pk, console_pk):
             console.save(update_fields=["acompanhar"])
     except IntegrityError:  # outro usuário ligou o mesmo console ao mesmo tempo
         messages.error(request, f"{nome} já é acompanhado em outro cliente.")
-        return redirect("clientes:detalhe", pk=cliente.pk)
+        return redirect("clientes:conexao", pk=cliente.pk)
 
     registrar(
         request,
@@ -142,4 +142,4 @@ def acompanhar(request, pk, console_pk):
         console=nome,
     )
     messages.success(request, f"{nome} {'passou a ser acompanhado' if ligar else 'deixou de ser acompanhado'}.")
-    return redirect("clientes:detalhe", pk=cliente.pk)
+    return redirect("clientes:conexao", pk=cliente.pk)

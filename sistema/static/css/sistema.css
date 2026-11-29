@@ -177,9 +177,26 @@ html.painel-recolhido .painel { visibility: hidden; }
 .lista-clientes .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lista-clientes .vazio { padding: 8px; }
 
+/* Menu do cliente (o painel lateral dentro de um cliente). */
+.voltar-clientes { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; }
+.voltar-clientes:hover { color: var(--texto); text-decoration: none; }
+.cliente-atual { display: flex; align-items: center; gap: 10px; padding: 4px 0 0; font-weight: 600; font-size: 15px; min-width: 0; }
+.cliente-atual .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resumo-cliente { margin: 0; color: var(--suave); font-size: 13px; }
+.menu-cliente { list-style: none; margin: 0; padding: 8px 8px 12px; border-top: 1px solid var(--borda); }
+.menu-cliente a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px; border-radius: var(--raio-p);
+  color: var(--texto);
+}
+.menu-cliente a .icone { color: var(--suave); }
+.menu-cliente a:hover { background: var(--superficie-2); text-decoration: none; }
+.menu-cliente a[aria-current="page"] { background: var(--acao-fundo); font-weight: 600; }
+.menu-cliente a[aria-current="page"] .icone { color: var(--acao); }
+
 .principal { grid-area: principal; overflow-y: auto; min-width: 0; }
 .conteudo { padding: 20px 24px 40px; max-width: 1280px; }
-.conteudo.estreito { max-width: 720px; }
+.conteudo.estreito, .bloco.estreito { max-width: 720px; }
 
 .cabecalho {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
@@ -318,7 +335,7 @@ button, .botao {
 button:hover, .botao:hover { filter: brightness(1.08); text-decoration: none; }
 button:disabled { opacity: .55; cursor: default; filter: none; }
 .botao.secundario, button.secundario { background: transparent; color: var(--acao); }
-button.perigo { background: var(--falha); border-color: var(--falha); color: #fff; }
+button.perigo, .botao.perigo { background: var(--falha); border-color: var(--falha); color: #fff; }
 button.link {
   min-height: 0; padding: 0; border: 0; background: none;
   color: var(--acao); font-weight: 400;

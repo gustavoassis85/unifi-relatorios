@@ -79,7 +79,7 @@ def test_console_que_sumiu_da_conta_nao_pode_ser_ligado(cenario, entrar_como):
     html = mudar(client, cenario.cliente_a, cenario.sumido, True).content.decode()
     assert "não aparece mais na conta" in html
     assert recarregar(cenario.org_a, cenario.sumido).acompanhar is False
-    detalhe = client.get(reverse("clientes:detalhe", args=[cenario.cliente_a.pk])).content.decode()
+    detalhe = client.get(reverse("clientes:conexao", args=[cenario.cliente_a.pk])).content.decode()
     assert reverse("conexoes:acompanhar", args=[cenario.cliente_a.pk, cenario.sumido.pk]) not in detalhe
 
 
@@ -112,7 +112,7 @@ def test_leitura_nao_muda_nem_ve_os_botoes(cenario, entrar_como):
     )
     assert resposta.status_code == 403
     assert recarregar(cenario.org_a, cenario.antigo).acompanhar is False
-    html = client.get(reverse("clientes:detalhe", args=[cenario.cliente_a.pk])).content.decode()
+    html = client.get(reverse("clientes:conexao", args=[cenario.cliente_a.pk])).content.decode()
     assert "/acompanhar/" not in html
     assert "Deixar de acompanhar" not in html
 

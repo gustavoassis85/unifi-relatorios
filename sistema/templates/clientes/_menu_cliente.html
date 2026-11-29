@@ -1,0 +1,34 @@
+{% with s=cliente_painel %}
+<aside class="painel" id="painel-clientes" aria-label="Menu do cliente {{ s.cliente.nome }}">
+  <div class="cabeca">
+    <div class="linha">
+      <a class="voltar-clientes" href="{% url 'clientes:lista' %}">
+        <svg class="icone p" aria-hidden="true"><use href="#i-voltar"/></svg> Todos os clientes
+      </a>
+      <button type="button" class="botao-icone botao-recolher" data-recolher-painel aria-expanded="true"
+              aria-controls="painel-clientes" title="Recolher o menu" aria-label="Recolher o menu do cliente">
+        <svg class="icone p" aria-hidden="true"><use href="#i-recolher"/></svg>
+      </button>
+    </div>
+    <div class="cliente-atual" title="{{ s.rotulo_estado }}: {{ s.resumo }}">
+      <span class="ponto {{ s.estado }}" aria-hidden="true"></span>
+      <span class="nome">{{ s.cliente.nome }}</span>
+    </div>
+    <p class="resumo-cliente"><span class="so-leitor">{{ s.rotulo_estado }}: </span>{{ s.resumo }}</p>
+  </div>
+  <nav aria-label="Seções do cliente">
+    <ul class="menu-cliente">
+      <li><a href="{% url 'clientes:detalhe' s.cliente.pk %}" {% if aba_cliente == "dashboard" %}aria-current="page"{% endif %}>
+        <svg class="icone" aria-hidden="true"><use href="#i-dashboard"/></svg> Dashboard</a></li>
+      <li><a href="{% url 'clientes:conexao' s.cliente.pk %}" {% if aba_cliente == "conexao" %}aria-current="page"{% endif %}>
+        <svg class="icone" aria-hidden="true"><use href="#i-conexao"/></svg> Conexão</a></li>
+      <li><a href="{% url 'clientes:agendamentos' s.cliente.pk %}" {% if aba_cliente == "agendamentos" %}aria-current="page"{% endif %}>
+        <svg class="icone" aria-hidden="true"><use href="#i-agenda"/></svg> Agendamentos</a></li>
+      {% if pode_editar_clientes %}
+        <li><a href="{% url 'clientes:ajustes' s.cliente.pk %}" {% if aba_cliente == "ajustes" %}aria-current="page"{% endif %}>
+          <svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg> Ajustes</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+</aside>
+{% endwith %}

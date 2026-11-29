@@ -39,7 +39,7 @@ def cenario(msps):
 
 
 def detalhe(client, cliente):
-    return client.get(reverse("clientes:detalhe", args=[cliente.pk])).content.decode()
+    return client.get(reverse("clientes:conexao", args=[cliente.pk])).content.decode()
 
 
 def coletar(client, cliente):

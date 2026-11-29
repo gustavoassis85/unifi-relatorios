@@ -29,8 +29,8 @@
       atualizarBotoes();
       return;
     }
-    // No celular, escolher um cliente fecha o painel.
-    if (evento.target.closest(".lista-clientes a")) raiz.classList.remove("painel-aberto");
+    // No celular, escolher um cliente ou um item do menu fecha o painel.
+    if (evento.target.closest(".lista-clientes a, .menu-cliente a, .voltar-clientes")) raiz.classList.remove("painel-aberto");
   });
 
   document.addEventListener("keydown", function (evento) {

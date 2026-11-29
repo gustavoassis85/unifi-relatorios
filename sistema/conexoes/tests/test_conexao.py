@@ -110,7 +110,7 @@ def clicar_testar(client, cliente):
     rodar_fila()
     if resposta.status_code != 200:
         return resposta
-    pagina = client.get(reverse("clientes:detalhe", args=[cliente.pk]))
+    pagina = client.get(reverse("clientes:conexao", args=[cliente.pk]))
     pagina.content = resposta.content + pagina.content   # mensagens do clique + página atualizada
     return pagina
 
@@ -208,7 +208,7 @@ def test_leitura_nao_testa_e_nao_ve_o_botao(com_chaves, entrar_como, unifi):
     client = entrar_como(com_chaves.leitor_a)
     assert client.post(reverse("conexoes:testar", args=[com_chaves.cliente_a.pk])).status_code == 403
     assert unifi.chaves_usadas == []
-    html = client.get(reverse("clientes:detalhe", args=[com_chaves.cliente_a.pk])).content.decode()
+    html = client.get(reverse("clientes:conexao", args=[com_chaves.cliente_a.pk])).content.decode()
     assert "Testar conexão" not in html
 
 
@@ -283,7 +283,7 @@ def test_consoles_de_b_nao_aparecem_para_a(com_chaves, entrar_como, unifi):
     unifi.hosts = [host("so-do-b:9", "Console da Escola")]
     clicar_testar(entrar_como(com_chaves.admin_b), com_chaves.cliente_b)
     html = entrar_como(com_chaves.admin_a).get(
-        reverse("clientes:detalhe", args=[com_chaves.cliente_a.pk])
+        reverse("clientes:conexao", args=[com_chaves.cliente_a.pk])
     ).content.decode()
     assert "Console da Escola" not in html
     with contexto(organizacao_id=com_chaves.org_a.pk):
@@ -358,7 +358,7 @@ def test_clique_so_enfileira_e_a_pagina_acompanha(com_chaves, entrar_como, unifi
     client.post(reverse("conexoes:testar", args=args))
     assert unifi.chaves_usadas == []                       # nada foi para a UniFi na requisição
     assert chave_de(com_chaves.org_a, com_chaves.cliente_a).teste_pendente
-    html = client.get(reverse("clientes:detalhe", args=args)).content.decode()
+    html = client.get(reverse("clientes:conexao", args=args)).content.decode()
     assert "Testando a conexão com a UniFi" in html and reverse("conexoes:situacao_teste", args=args) in html
     assert client.get(reverse("conexoes:situacao_teste", args=args)).status_code == 200
     rodar_fila()

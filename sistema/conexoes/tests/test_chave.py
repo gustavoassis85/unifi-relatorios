@@ -57,7 +57,7 @@ def test_admin_cadastra_a_chave_cifrada(msps, entrar_como):
     client = entrar_como(msps.admin_a)
     resposta = client.post(url("conexoes:chave", msps.cliente_a), {"chave": CHAVE_A})
     assert resposta.status_code == 302
-    assert resposta["Location"] == url("clientes:detalhe", msps.cliente_a)
+    assert resposta["Location"] == url("clientes:conexao", msps.cliente_a)
 
     chave = chave_de(msps.org_a, msps.cliente_a)
     assert chave.final == "abcd"
@@ -76,7 +76,7 @@ def test_chave_nunca_aparece_nas_telas(msps, entrar_como):
     client = entrar_como(msps.admin_a)
     paginas = [client.post(url("conexoes:chave", msps.cliente_a), {"chave": CHAVE_A}, follow=True)]
     paginas += [
-        client.get(url("clientes:detalhe", msps.cliente_a)),
+        client.get(url("clientes:conexao", msps.cliente_a)),
         client.get(url("conexoes:chave", msps.cliente_a)),
         client.get(url("conexoes:chave_apagar", msps.cliente_a)),
         client.get(url("clientes:apagar", msps.cliente_a)),
@@ -169,7 +169,7 @@ def test_so_admin_mexe_na_chave(msps, entrar_como, quem):
     with contexto(organizacao_id=msps.org_a.pk):
         assert chave_de(msps.org_a, msps.cliente_a).abrir() == CHAVE_A
 
-    detalhe = client.get(url("clientes:detalhe", msps.cliente_a))
+    detalhe = client.get(url("clientes:conexao", msps.cliente_a))
     assert detalhe.status_code == 200
     html = detalhe.content.decode()
     assert "abcd" in html
@@ -181,7 +181,7 @@ def test_so_admin_mexe_na_chave(msps, entrar_como, quem):
 def test_admin_de_a_nao_alcanca_chave_de_b(com_chave_b, entrar_como):
     msps = com_chave_b
     client = entrar_como(msps.admin_a)
-    assert client.get(url("clientes:detalhe", msps.cliente_b)).status_code == 404
+    assert client.get(url("clientes:conexao", msps.cliente_b)).status_code == 404
     assert client.get(url("conexoes:chave", msps.cliente_b)).status_code == 404
     assert client.post(url("conexoes:chave", msps.cliente_b), {"chave": CHAVE_A}).status_code == 404
     assert client.get(url("conexoes:chave_apagar", msps.cliente_b)).status_code == 404
@@ -272,6 +272,6 @@ def test_detalhe_abre_mesmo_com_chave_mestra_trocada_sem_recriptografar(msps, en
     # A tela não decifra a chave: mostra só o final guardado.
     criar_chave(msps.org_a, msps.cliente_a, CHAVE_A)
     settings.UNIFI_CHAVE_MESTRA = Fernet.generate_key().decode()
-    resposta = entrar_como(msps.admin_a).get(url("clientes:detalhe", msps.cliente_a))
+    resposta = entrar_como(msps.admin_a).get(url("clientes:conexao", msps.cliente_a))
     assert resposta.status_code == 200
     assert "abcd" in resposta.content.decode()

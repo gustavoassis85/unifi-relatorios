@@ -24,14 +24,14 @@ def test_lista_mostra_so_clientes_da_propria_organizacao(msps, entrar_como):
 
 def test_nao_abre_cliente_de_outra_organizacao(msps, entrar_como):
     client = entrar_como(msps.admin_a)
-    assert client.get(reverse("clientes:editar", args=[msps.cliente_b.pk])).status_code == 404
+    assert client.get(reverse("clientes:ajustes", args=[msps.cliente_b.pk])).status_code == 404
     assert client.get(reverse("clientes:apagar", args=[msps.cliente_b.pk])).status_code == 404
 
 
 def test_nao_edita_cliente_de_outra_organizacao(msps, entrar_como):
     client = entrar_como(msps.admin_a)
     resposta = client.post(
-        reverse("clientes:editar", args=[msps.cliente_b.pk]), {"nome": "Invadido"}
+        reverse("clientes:ajustes", args=[msps.cliente_b.pk]), {"nome": "Invadido"}
     )
     assert resposta.status_code == 404
     assert nomes_no_banco(msps.org_b) == {"Escola do B"}
@@ -83,7 +83,7 @@ def test_leitura_ve_a_lista_mas_nao_cria_nem_edita(msps, entrar_como):
     assert "Cadastrar cliente" not in lista.content.decode()
     assert client.get(reverse("clientes:novo")).status_code == 403
     assert client.post(reverse("clientes:novo"), {"nome": "Não pode"}).status_code == 403
-    editar = reverse("clientes:editar", args=[msps.cliente_a.pk])
+    editar = reverse("clientes:ajustes", args=[msps.cliente_a.pk])
     assert client.post(editar, {"nome": "Não pode"}).status_code == 403
     apagar = reverse("clientes:apagar", args=[msps.cliente_a.pk])
     assert client.post(apagar).status_code == 403
@@ -93,7 +93,7 @@ def test_leitura_ve_a_lista_mas_nao_cria_nem_edita(msps, entrar_como):
 def test_operador_cria_edita_e_apaga(msps, entrar_como):
     client = entrar_como(msps.operador_a)
     client.post(reverse("clientes:novo"), {"nome": "Oficina"})
-    client.post(reverse("clientes:editar", args=[msps.cliente_a.pk]), {"nome": "Padaria Nova"})
+    client.post(reverse("clientes:ajustes", args=[msps.cliente_a.pk]), {"nome": "Padaria Nova"})
     assert nomes_no_banco(msps.org_a) == {"Oficina", "Padaria Nova"}
     client.post(reverse("clientes:apagar", args=[msps.cliente_a.pk]))
     assert nomes_no_banco(msps.org_a) == {"Oficina"}

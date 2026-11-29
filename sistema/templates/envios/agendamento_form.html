@@ -10,7 +10,7 @@
     {% include "_campos.html" %}
     <div class="botoes">
       <button type="submit">{% if agendamento %}Salvar agendamento{% else %}Criar agendamento{% endif %}</button>
-      <a href="{% url 'clientes:detalhe' cliente.pk %}">Cancelar</a>
+      <a href="{% url 'clientes:agendamentos' cliente.pk %}">Cancelar</a>
     </div>
   </form>
 {% endblock %}
