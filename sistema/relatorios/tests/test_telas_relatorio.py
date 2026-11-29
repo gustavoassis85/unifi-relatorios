@@ -62,7 +62,7 @@ def test_um_relatorio_gerando_por_vez(msps, entrar_como):
 
 def test_periodo_fora_da_lista(msps, entrar_como):
     html = gerar(entrar_como(msps.admin_a), msps.cliente_a, "mes:1999-01").content.decode()
-    assert "Escolha um dos períodos da lista." in html
+    assert "Escolha um deles no topo." in html
     with contexto(organizacao_id=msps.org_a.pk):
         assert not Relatorio.objects.exists()
 

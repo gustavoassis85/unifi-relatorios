@@ -63,8 +63,22 @@ def detalhe(request, pk):
     cliente = _cliente_da_organizacao(pk)
     if chave_do_cliente(cliente) is None and not Relatorio.objects.filter(cliente=cliente).exists():
         return redirect("clientes:conexao", pk=cliente.pk)
+    from coletas.models import ExecucaoColeta
+    from coletas.painel import coleta_pendente
+    from relatorios.periodos import RAPIDOS, meses_do_painel, periodo_do_painel
+
+    from .dashboard import consoles_do_painel, escolher_console
+
+    consoles = consoles_do_painel(cliente)
     return render(request, "clientes/dashboard.html", {
         "cliente": cliente,
+        "periodo": periodo_do_painel(request.GET.get("periodo")),
+        "rapidos": RAPIDOS,
+        "meses": meses_do_painel(),
+        "consoles": consoles,
+        "console": escolher_console(consoles, request.GET.get("console")),
+        "ultima_execucao": ExecucaoColeta.objects.filter(cliente=cliente).first(),
+        "coleta_pendente": coleta_pendente(cliente),
         **contexto_relatorios(cliente),
     })
 

@@ -290,6 +290,22 @@ tbody tr:last-child td { border-bottom: 0; }
 td.acoes { text-align: right; white-space: nowrap; }
 td.acoes a + a, td.acoes form, td.acoes form + a, td.acoes .nota + a { margin-left: 16px; }
 td.acoes a.perigo { color: var(--falha); }
+
+/* ---------- Dashboard: barra do topo ---------- */
+
+.barra-dashboard {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; margin-bottom: 16px;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio);
+}
+.coleta-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--suave); }
+.coleta-atual strong { color: var(--texto); font-weight: 600; }
+.coleta-atual form { margin: 0; }
+.filtros-dashboard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.filtros-dashboard select { min-height: 34px; }
+.filtros-dashboard select.ativo { border-color: var(--acao); color: var(--acao); }
+.alternar.texto a { width: auto; padding: 0 12px; font-weight: 600; }
+html.js .sem-js { display: none; }
 td.acoes form { display: inline; }
 table.partes { margin-bottom: 16px; }
 table.partes td:first-child { white-space: nowrap; }

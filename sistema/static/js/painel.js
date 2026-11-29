@@ -2,6 +2,7 @@
    Carregado no <head> sem defer, para aplicar a escolha antes de desenhar a página. */
 (function () {
   var raiz = document.documentElement;
+  raiz.classList.add("js");
   try {
     if (localStorage.getItem("painelRecolhido") === "1") raiz.classList.add("painel-recolhido");
   } catch (e) { /* navegador sem localStorage: painel aberto */ }
@@ -31,6 +32,12 @@
     }
     // No celular, escolher um cliente ou um item do menu fecha o painel.
     if (evento.target.closest(".lista-clientes a, .menu-cliente a, .voltar-clientes")) raiz.classList.remove("painel-aberto");
+  });
+
+  // Listas que mostram na hora o que foi escolhido (período e console do Dashboard).
+  document.addEventListener("change", function (evento) {
+    var lista = evento.target.closest("select[data-enviar-ao-mudar]");
+    if (lista && lista.form) lista.form.requestSubmit();
   });
 
   document.addEventListener("keydown", function (evento) {

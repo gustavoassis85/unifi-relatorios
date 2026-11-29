@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.cache import cache
-from django.shortcuts import get_object_or_404, redirect
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from auditoria.models import Acao
@@ -21,7 +22,12 @@ INTERVALO_COLETAR_AGORA = 10 * 60  # segundos entre dois pedidos para o mesmo cl
 def coletar_agora(request, pk):
     cliente = get_object_or_404(Cliente.objects, pk=pk)
     org_id = exigir_organizacao()
-    voltar = redirect("clientes:conexao", pk=cliente.pk)
+    if request.POST.get("voltar") == "dashboard":
+        from clientes.dashboard import voltar_ao_dashboard
+
+        voltar = voltar_ao_dashboard(cliente.pk, request.POST)
+    else:
+        voltar = redirect("clientes:conexao", pk=cliente.pk)
 
     if cliente.pk not in clientes_para_coletar(org_id):
         messages.error(request, "Para coletar, o cliente precisa de uma chave e de pelo menos um console acompanhado.")
@@ -37,3 +43,16 @@ def coletar_agora(request, pk):
     registrar(request, Acao.COLETA_PEDIDA, cliente_id=cliente.pk, cliente=cliente.nome)
     messages.success(request, "Coleta na fila. Ela roda assim que o trabalhador pegar (o trabalhador precisa estar ligado).")
     return voltar
+
+
+@exige(papeis.pode_ver_clientes)
+@require_http_methods(["GET"])
+def situacao(request, pk):
+    """Aviso "Coletando…" do Dashboard. Quando a coleta termina, recarrega a página inteira."""
+    cliente = get_object_or_404(Cliente.objects, pk=pk)
+    pendente = coleta_pendente(cliente)
+    if pendente is None:
+        resposta = HttpResponse(status=204)
+        resposta["HX-Refresh"] = "true"
+        return resposta
+    return render(request, "coletas/_coletando.html", {"cliente": cliente, "coleta_pendente": pendente})

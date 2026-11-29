@@ -88,12 +88,14 @@ def _relatorio_pronto(pk, relatorio_pk):
 @require_http_methods(["POST"])
 def gerar(request, pk):
     # Trava a linha do cliente: dois cliques ao mesmo tempo não criam dois relatórios gerando.
+    from clientes.dashboard import voltar_ao_dashboard
+
     cliente = get_object_or_404(Cliente.objects.select_for_update(), pk=pk)
-    voltar = redirect("clientes:detalhe", pk=cliente.pk)
+    voltar = voltar_ao_dashboard(cliente.pk, request.POST)
     try:
         inicio, fim, rotulo = resolver(request.POST.get("periodo", ""))
     except PeriodoInvalido:
-        messages.error(request, "Escolha um dos períodos da lista.")
+        messages.error(request, "O relatório sai para 7 dias, 30 dias ou um mês fechado. Escolha um deles no topo.")
         return voltar
     _encerrar_travados(cliente)
     if Relatorio.objects.filter(cliente=cliente, situacao=SituacaoRelatorio.GERANDO).exists():
