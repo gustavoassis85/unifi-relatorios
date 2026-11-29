@@ -1,0 +1,5 @@
+<p class="aviso" id="coletando" role="status"
+   hx-get="{% url 'coletas:situacao' cliente.pk %}" hx-trigger="every 5s" hx-swap="outerHTML">
+  {% if coleta_pendente.situacao == "rodando" %}Coleta rodando agora.{% else %}Coleta na fila desde {{ coleta_pendente.criada_em|date:"H:i" }}.{% endif %}
+  A página se atualiza quando ela terminar (o trabalhador precisa estar ligado).
+</p>

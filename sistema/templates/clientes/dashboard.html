@@ -3,42 +3,28 @@
 {% block titulo_tela %}{{ cliente.nome }}{% endblock %}
 {% block content %}
   <div class="cabecalho">
-    <h1>Dashboard</h1>
+    <h1>Dashboard <span class="nota">· {{ periodo.rotulo }}</span></h1>
     {% if pode_gerar_relatorio %}
-      <form method="post" action="{% url 'relatorios_cliente:gerar' cliente.pk %}" class="linha-form" hx-disabled-elt="find button">
+      <form method="post" action="{% url 'relatorios_cliente:gerar' cliente.pk %}" class="acoes-topo" hx-disabled-elt="find button">
         {% csrf_token %}
-        <label for="periodo">Período</label>
-        <select name="periodo" id="periodo">
-          {% for valor, rotulo in opcoes_periodo %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
-        </select>
-        <button type="submit">Gerar relatório</button>
+        <input type="hidden" name="periodo" value="{{ periodo.valor }}">
+        {% if console %}<input type="hidden" name="console" value="{{ console.pk }}">{% endif %}
+        {% if not periodo.vira_relatorio %}<span class="nota" id="sem-relatorio">O relatório sai para 7 dias, 30 dias ou mês fechado.</span>{% endif %}
+        <button type="submit"{% if not periodo.vira_relatorio or gerando_agora %} disabled{% endif %}{% if not periodo.vira_relatorio %} aria-describedby="sem-relatorio"{% endif %}>Gerar relatório</button>
       </form>
     {% endif %}
   </div>
 
+  {% include "clientes/_barra_dashboard.html" %}
   {% if gerando_agora %}{% include "relatorios/_gerando.html" %}{% endif %}
 
-  {% if em_tela %}
-    <section class="bloco relatorio-em-tela" aria-labelledby="titulo-relatorio">
-      <div class="barra-relatorio">
-        <div>
-          <h2 id="titulo-relatorio">{{ em_tela.rotulo }}</h2>
-          <p class="nota">Gerado em {{ em_tela.pronto_em|date:"d/m/Y H:i" }}{% if em_tela.origem == "agendado" %} pelo agendamento{% elif em_tela.pedido_por %} por {{ em_tela.pedido_por.nome|default:em_tela.pedido_por.email }}{% endif %}</p>
-        </div>
-        <div class="botoes">
-          <a class="botao secundario" href="{% url 'relatorios_cliente:baixar' cliente.pk em_tela.pk %}" hx-boost="false">
-            <svg class="icone p" aria-hidden="true"><use href="#i-baixar"/></svg> Exportar PDF</a>
-          <a class="botao secundario" href="{% url 'relatorios_cliente:baixar_html' cliente.pk em_tela.pk %}" hx-boost="false">
-            <svg class="icone p" aria-hidden="true"><use href="#i-baixar"/></svg> Exportar HTML</a>
-        </div>
-      </div>
-      {# sandbox vazio: o relatório não roda script, não envia formulário e não mexe na página de fora #}
-      <iframe class="moldura-relatorio" src="{% url 'relatorios_cliente:ver' cliente.pk em_tela.pk %}" sandbox
-              title="Relatório de {{ em_tela.rotulo|lower }} de {{ cliente.nome }}"></iframe>
-    </section>
-  {% elif not gerando_agora %}
+  {% if paineis.erro %}
+    <p class="aviso">Não deu para montar os painéis agora. Tente de novo em instantes; se continuar, avise o suporte.</p>
+  {% elif paineis %}{% include "clientes/_paineis.html" %}{% endif %}
+
+  {% if not consoles %}
     <section class="bloco">
-      <p class="vazio">Nenhum relatório pronto ainda.{% if pode_gerar_relatorio %} Escolha o período e clique em "Gerar relatório": ele aparece aqui em instantes.{% endif %}</p>
+      <p class="vazio">Nenhum console acompanhado. Escolha quais acompanhar em <a href="{% url 'clientes:conexao' cliente.pk %}">Conexão</a>: os painéis aparecem depois da primeira coleta.</p>
     </section>
   {% endif %}
 
@@ -52,10 +38,8 @@
   </section>
   {% endif %}
 
-  {% if relatorios %}
   <section class="bloco">
-    <h2>Relatórios anteriores</h2>
+    <h2>Relatórios</h2>
     {% include "relatorios/_historico.html" %}
   </section>
-  {% endif %}
 {% endblock %}

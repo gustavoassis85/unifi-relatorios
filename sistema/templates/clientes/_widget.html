@@ -1,0 +1,22 @@
+<section class="widget {{ largura }}" aria-labelledby="w-{{ w.id }}">
+  <div class="widget-topo">
+    <h2 id="w-{{ w.id }}">{{ w.titulo }}</h2>
+    {% if w.meta %}<span class="meta">{{ w.meta }}</span>{% endif %}
+  </div>
+  {% if w.vazio %}
+    <p class="sem-dados">Sem dados neste período.</p>
+  {% else %}
+    {% if w.legenda %}
+      <ul class="legenda">{% for classe, nome in w.legenda %}<li><span class="chave {{ classe }}" aria-hidden="true"></span>{{ nome }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="grafico grafico-{{ w.grafico.tipo }}" data-grafico="{{ w.json_id }}" role="img" aria-label="Gráfico: {{ w.titulo }}. Os números estão na tabela logo abaixo."></div>
+    {{ w.grafico|json_script:w.json_id }}
+    <details class="tabela-grafico">
+      <summary>Ver tabela</summary>
+      <table>
+        <thead><tr>{% for c in w.tabela.colunas %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for linha in w.tabela.linhas %}<tr>{% for v in linha %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </details>
+  {% endif %}
+</section>

@@ -1,0 +1,42 @@
+{# Barra do topo do Dashboard: última coleta + "Coletar agora" à esquerda; console e período à direita. #}
+<div class="barra-dashboard">
+  <div class="coleta-atual">
+    {% if ultima_execucao %}
+      <span class="ponto {% if ultima_execucao.resultado == 'ok' %}ok{% elif ultima_execucao.resultado == 'rodando' %}{% elif ultima_execucao.resultado == 'parcial' %}atencao{% else %}falha{% endif %}" aria-hidden="true"></span>
+      <span>Última coleta <strong>{{ ultima_execucao.iniciada_em|date:"d/m H:i" }}</strong>{% if ultima_execucao.resultado != "ok" %} · {{ ultima_execucao.get_resultado_display }}{% endif %}</span>
+    {% else %}
+      <span class="nota">Nenhuma coleta ainda</span>
+    {% endif %}
+    {% if pode_testar_conexao and consoles %}
+      <form method="post" action="{% url 'coletas:coletar_agora' cliente.pk %}" hx-disabled-elt="find button">
+        {% csrf_token %}
+        <input type="hidden" name="voltar" value="dashboard">
+        <input type="hidden" name="periodo" value="{{ periodo.valor }}">
+        {% if console %}<input type="hidden" name="console" value="{{ console.pk }}">{% endif %}
+        <button type="submit" class="secundario"{% if coleta_pendente %} disabled{% endif %}>
+          <svg class="icone p" aria-hidden="true"><use href="#i-atualizar"/></svg> Coletar agora</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <form method="get" class="filtros-dashboard">
+    {% if consoles|length > 1 %}
+      <label class="so-leitor" for="escolha-console">Console</label>
+      <select name="console" id="escolha-console" data-enviar-ao-mudar>
+        {% for c in consoles %}<option value="{{ c.pk }}"{% if c.pk == console.pk %} selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    <div class="alternar texto" role="group" aria-label="Período">
+      {% for valor, rotulo in rapidos %}
+        <a href="?periodo={{ valor }}{% if consoles|length > 1 %}&amp;console={{ console.pk }}{% endif %}"{% if periodo.valor == valor %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+      {% endfor %}
+    </div>
+    <label class="so-leitor" for="escolha-mes">Mês</label>
+    <select name="periodo" id="escolha-mes" data-enviar-ao-mudar{% if periodo.valor|slice:":4" == "mes:" %} class="ativo"{% endif %}>
+      {% if periodo.valor|slice:":4" != "mes:" %}<option value="{{ periodo.valor }}" selected>Mês…</option>{% endif %}
+      {% for valor, rotulo in meses %}<option value="{{ valor }}"{% if periodo.valor == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="secundario sem-js">Mostrar</button>
+  </form>
+</div>
+{% if coleta_pendente %}{% include "coletas/_coletando.html" %}{% endif %}

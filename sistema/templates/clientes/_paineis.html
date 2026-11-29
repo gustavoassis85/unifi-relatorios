@@ -1,0 +1,55 @@
+{# Painéis do Dashboard (relatorios/widgets.py). Os gráficos são desenhados por static/js/graficos.js. #}
+<div class="numeros-painel">
+  {% for titulo, valor, detalhe in paineis.numeros %}
+    <div class="numero-painel">
+      <span class="rotulo">{{ titulo }}</span>
+      <strong>{{ valor }}</strong>
+      {% if detalhe %}<span class="detalhe">{{ detalhe }}</span>{% endif %}
+    </div>
+  {% endfor %}
+</div>
+
+<div class="paineis">
+  {% include "clientes/_widget.html" with w=paineis.saude largura="inteiro" %}
+  {% for w in paineis.graficos %}{% include "clientes/_widget.html" with w=w largura="metade" %}{% endfor %}
+
+  <section class="widget metade" aria-labelledby="w-equipamentos">
+    <div class="widget-topo"><h2 id="w-equipamentos">Equipamentos</h2><span class="meta">CPU e memória: média do período</span></div>
+    {% if paineis.equipamentos %}
+      <div class="rolar">
+        <table class="compacta">
+          <thead><tr><th scope="col">Nome</th><th scope="col">Situação</th><th scope="col">CPU</th><th scope="col">Memória</th><th scope="col">Online</th></tr></thead>
+          <tbody>
+            {% for e in paineis.equipamentos %}
+              <tr>
+                <td>{{ e.nome|default:e.modelo }}<br><small class="nota">{{ e.modelo }}</small></td>
+                <td><span class="celula-estado"><span class="ponto {% if e.estado == 'ONLINE' %}ok{% else %}falha{% endif %}" aria-hidden="true"></span>{% if e.estado == "ONLINE" %}Online{% else %}{{ e.estado|default:"Sem dado"|capfirst }}{% endif %}</span></td>
+                <td>{% if e.cpu is not None %}{{ e.cpu|floatformat:0 }}%{% else %}—{% endif %}</td>
+                <td>{% if e.memoria is not None %}{{ e.memoria|floatformat:0 }}%{% else %}—{% endif %}</td>
+                <td>{{ e.online|floatformat:0 }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="sem-dados">Sem dados neste período.</p>
+    {% endif %}
+  </section>
+
+  <section class="widget metade" aria-labelledby="w-achados">
+    <div class="widget-topo"><h2 id="w-achados">Pontos de atenção</h2><span class="meta">os mesmos do relatório</span></div>
+    {% if paineis.achados %}
+      <ul class="achados">
+        {% for a in paineis.achados %}
+          <li>
+            <span class="ponto {{ a.severidade.1 }}" aria-hidden="true"></span>
+            <div><strong>{{ a.titulo }}</strong> <span class="nota">· {{ a.severidade.0 }} · {{ a.area }}</span><br>{{ a.evidencia }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="sem-dados">Nenhum ponto de atenção neste período.</p>
+    {% endif %}
+  </section>
+</div>
