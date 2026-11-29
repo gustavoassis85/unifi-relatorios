@@ -44,7 +44,7 @@ def painel(request):
     situacoes = filtrar(situacao_dos_clientes(Cliente.objects.all(), completo=False), filtro, busca)
     return render(request, "clientes/_lista_painel.html", {
         "situacoes": situacoes, "filtrado": filtro != "todos" or bool(busca.strip()),
-        "cliente": {"pk": int(atual)} if atual.isdigit() else None,
+        "cliente": {"pk": int(atual)} if atual.isdecimal() else None,
     })
 
 

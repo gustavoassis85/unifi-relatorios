@@ -65,7 +65,7 @@ def relatorio_em_tela(cliente, pedido=None):
     """O relatório pronto que o Dashboard mostra: o pedido (?relatorio=N), se for pronto e deste
     cliente; senão, o mais recente pronto. Sem o HTML e o PDF (a moldura busca o HTML à parte)."""
     prontos = Relatorio.objects.filter(cliente=cliente, situacao=SituacaoRelatorio.PRONTO).defer("html", "pdf")
-    escolhido = prontos.filter(pk=int(pedido)).first() if str(pedido or "").isdigit() else None
+    escolhido = prontos.filter(pk=int(pedido)).first() if str(pedido or "").isdecimal() else None
     return escolhido or prontos.first()
 
 

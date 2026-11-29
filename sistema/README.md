@@ -6,6 +6,8 @@ Pronto até aqui:
 - Etapa 2 (clientes e conexões): chave da UniFi de cada cliente guardada cifrada, "Testar conexão" e escolha de quais consoles acompanhar.
 - Etapa 3 (coletores): o trabalhador coleta sozinho, de hora em hora, os consoles acompanhados de todos os clientes.
 - Etapa 4 (relatórios): relatório de saúde da rede por cliente, com a marca do MSP, gerado pelo trabalhador em HTML e PDF, com histórico na página do cliente.
+- Etapa 5 (agendamentos e e-mail): SMTP por organização, agendamentos por cliente e envio do PDF por e-mail.
+- Visual 1 e Visual 2: painel com a lista de clientes e, dentro de cada cliente, um menu próprio (Dashboard, Conexão, Agendamentos, Ajustes).
 
 Todos os comandos abaixo são para o PowerShell do Windows e rodam dentro da pasta `sistema`.
 
@@ -180,6 +182,17 @@ Precisa de uma conta de e-mail com SMTP. No Gmail: ative a verificação em duas
 9. Entre como o usuário de leitura: vê os agendamentos, mas não cria, não edita, não pausa e não reenvia; não tem o menu E-mail. Entre como admin do outro MSP: nenhum agendamento ou envio do lab aparece.
 10. Pause o agendamento criado no passo 5 (ou exclua) para não receber e-mails toda semana.
 
+### Validação do visual 2 (página do cliente)
+
+Os roteiros acima falam da página do cliente antiga, em que tudo ficava empilhado. Desde o visual 2, ao abrir um cliente, o painel lateral vira o menu dele: Dashboard (relatórios), Conexão (chave, consoles e coletas), Agendamentos e Ajustes (nome e apagar). O "Acompanhar" de cada console virou uma caixa de marcar.
+
+1. Suba o site e o trabalhador (seção 3). Clique no cliente do lab: o painel mostra "Todos os clientes", o nome do cliente e o menu. Abre no Dashboard, com o último relatório pronto na própria tela.
+2. No Dashboard, escolha um período e clique em "Gerar relatório": aparece "Gerando o relatório…" e a página recarrega sozinha com o relatório novo. "Exportar PDF" e "Exportar HTML" baixam o arquivo do relatório que está na tela.
+3. Em "Relatórios anteriores", clique em "Ver na tela" num relatório antigo: ele passa a aparecer em cima, e a linha fica marcada "Na tela".
+4. Cadastre um cliente novo e salve uma chave: a tela da Conexão já testa sozinha e mostra os consoles da conta, sem nenhum marcado (se só um estiver conectado, ele vem sugerido). Marque os que quer acompanhar e clique em "Acompanhar os marcados". Um console já acompanhado em outro cliente aparece sem caixa, dizendo em qual.
+5. No celular (ou com a janela estreita), o nome do cliente aparece no topo, o menu abre pelo botão de lista na barra de baixo e as tabelas rolam de lado dentro da caixa.
+6. Como leitura: vê o Dashboard e exporta, mas não tem "Gerar relatório", nem as caixas dos consoles, nem "Ajustes". Como admin do outro MSP: abrir o endereço de um cliente do lab dá "página não encontrada".
+
 ## 6. Troca da chave mestra
 
 Para trocar a `UNIFI_CHAVE_MESTRA` (por exemplo, se o `.env` vazou), com o sistema parado:
@@ -204,7 +217,7 @@ sistema/
   config/             configurações, endereços e permissões do banco
   contas/             usuário com login por e-mail, MFA obrigatório, login do admin
   organizacoes/       organização, vínculo com papel, isolamento (RLS), telas de usuários
-  clientes/           cadastro de clientes
+  clientes/           cadastro de clientes, telas do cliente (Dashboard, Conexão, Agendamentos, Ajustes) e menu do painel
   auditoria/          registro de eventos (só de acréscimo)
   cofre/              criptografia das credenciais e troca da chave mestra
   unifi/              cliente da api.ui.com (só leitura)
@@ -227,7 +240,7 @@ sistema/
 - Login por e-mail e senha (mínimo de 12 caracteres), sem cadastro aberto. MFA por app autenticador obrigatório para admins e para o dono, com códigos de recuperação. Bloqueio após 5 senhas erradas (cache no banco, vale para vários processos). Sessão expira após 2 horas sem uso.
 - O admin do Django não tem login próprio: sempre passa pelo login do sistema, com MFA.
 - Auditoria só de acréscimo: o `unifi_app` só pode incluir e ler eventos. Senhas, códigos de MFA e chaves nunca são registrados.
-- Cookies Secure, HttpOnly e SameSite; CSRF; CSP sem nada embutido; X-Frame-Options DENY. Na publicação, `DJANGO_HTTPS=1` liga o redirecionamento para HTTPS e o HSTS.
+- Cookies Secure, HttpOnly e SameSite; CSRF; CSP sem nada embutido; X-Frame-Options DENY (a única exceção é a página do relatório, que só o próprio sistema pode pôr numa moldura). Na publicação, `DJANGO_HTTPS=1` liga o redirecionamento para HTTPS e o HSTS.
 - Chaves da UniFi cifradas no banco (Fernet) com a `UNIFI_CHAVE_MESTRA`, que fica só no ambiente. Depois de salva, a chave nunca volta para a tela: só os 4 últimos caracteres. Páginas de erro escondem qualquer configuração ou campo com CHAVE, SENHA, KEY ou PASS no nome.
 - Chaves e consoles levam a organização e o cliente; o banco recusa ligar uma chave ou console a cliente de outra organização (chave estrangeira composta).
 - Conversa com a UniFi só de leitura (`unifi/api.py`): lista fechada de caminhos, certificado sempre verificado, sem seguir redirecionamento, prazo por chamada e limite de tamanho da resposta. Do `/v1/hosts`, nada de e-mail, localização ou usuários é guardado.
@@ -239,6 +252,8 @@ sistema/
 - Relatórios: guardados no banco (HTML e PDF) com organização e cliente, sob RLS, por 13 meses. Admin e operador geram; todos os papéis veem e baixam; cada pedido e cada download vão para a auditoria. Um relatório gerando por cliente de cada vez; um que fique "gerando" por mais de 15 minutos (trabalhador caiu) vira falha e libera novo pedido.
 - PDF: o Chromium abre o HTML com JavaScript desligado, sem rede (toda requisição é abortada; só imagens embutidas funcionam) e com tempo limite de 60 s. O erro do Chromium vai para o log; a tela mostra só o resumo.
 - Página do relatório com CSP própria: só estilos e imagens embutidos, nenhum script; sem cache no navegador (também no PDF). Todo texto vindo da UniFi ou do MSP é escapado. O nome do arquivo baixado só tem letras sem acento, números e hífen.
+- Dashboard: o relatório aparece numa moldura (iframe) com sandbox sem nenhuma permissão, então não roda código nem mexe na página do sistema. Só o Dashboard libera moldura, e só do próprio endereço; as outras telas continuam proibindo. Um `?relatorio=` de outro cliente, de outro MSP ou que não esteja pronto é ignorado (aparece o último pronto do próprio cliente). "Exportar HTML" baixa o arquivo como anexo, com a mesma CSP e sem cache, e vai para a auditoria com o formato, como o PDF.
+- Escolha dos consoles: só admin e operador; só contam os consoles do próprio cliente (qualquer outro número enviado é ignorado); um console acompanhado em outro cliente não pode ser marcado. Console novo na conta nunca passa a ser acompanhado sozinho. Cada mudança vai para a auditoria.
 - Logo da marca: só admin envia; PNG ou JPG conferido pelo conteúdo, até 500 KB, limite de pixels contra imagem "bomba", e regravado como PNG novo (descarta metadados e conteúdo escondido). SVG não é aceito.
 - Higiene da conta (registros antigos e consoles fora do acompanhamento) aparece só na tela do MSP, nunca no relatório do cliente.
 - SMTP por organização: só o admin configura. Senha cifrada no cofre (como as chaves da UniFi), nunca volta para a tela (só os 4 últimos caracteres) e fica fora da auditoria e das páginas de erro. Sem criptografia não é aceito (STARTTLS ou SSL), o certificado é conferido pelo nome do servidor e cada conexão tem 20 s de limite. Portas aceitas: 25, 465, 587 e 2525.

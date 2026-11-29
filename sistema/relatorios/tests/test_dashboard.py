@@ -75,7 +75,7 @@ def test_pedido_de_relatorio_que_nao_serve_cai_no_ultimo_pronto(msps, entrar_com
         filial = Cliente.objects.create(nome="Filial do A")
     da_filial = relatorio(msps.org_a, filial)
     client = entrar_como(msps.admin_a)
-    for pedido in (falhou.pk, do_b.pk, da_filial.pk, "abc", "-1"):
+    for pedido in (falhou.pk, do_b.pk, da_filial.pk, "abc", "-1", "²", "99999999999999999999"):
         resposta = dashboard(client, msps.cliente_a, relatorio=pedido)
         assert resposta.status_code == 200
         assert f'src="{url_ver(msps.cliente_a, ultimo)}"' in moldura(resposta.content.decode()), pedido

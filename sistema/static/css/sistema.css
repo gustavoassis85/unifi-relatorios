@@ -429,8 +429,13 @@ form > p > label { font-weight: 600; }
     grid-template-rows: var(--topo) minmax(0, 1fr) 56px;
     grid-template-areas: "topo" "principal" "faixa";
   }
-  .topo { grid-template-columns: 1fr auto; padding-right: 12px; }
-  .topo .titulo-tela { display: none; }
+  /* No celular o nome da tela (o cliente aberto) toma o lugar do nome do sistema. */
+  .topo { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-right: 12px; }
+  .topo .titulo-tela { color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topo .titulo-tela:empty { display: none; }
+  .topo:has(.titulo-tela:not(:empty)) .rotulo-sistema { display: none; }
+  .topo .organizacao { max-width: 40vw; }
+  .topo .organizacao .icone { flex-shrink: 0; }
   .faixa {
     flex-direction: row; justify-content: space-around;
     padding: 0 8px; border-right: 0; border-top: 1px solid var(--borda);
@@ -448,6 +453,8 @@ form > p > label { font-weight: 600; }
   .quadros { grid-template-columns: minmax(0, 1fr); }
   .dados { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .dados dd { margin-bottom: 8px; }
+  /* Tabela larga rola de lado dentro da caixa, sem empurrar a página. */
+  .bloco table, .conteudo > table { display: block; overflow-x: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

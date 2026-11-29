@@ -19,9 +19,9 @@
   {% if user.is_authenticated and vinculo %}
     <div class="app{% if not mostrar_painel %} sem-painel{% endif %}">
       <header class="topo">
-        <a class="nome-sistema" href="{% url 'clientes:lista' %}">
+        <a class="nome-sistema" href="{% url 'clientes:lista' %}" aria-label="Dashboard UniFi">
           <span class="simbolo"><svg class="icone" aria-hidden="true"><use href="#i-clientes"/></svg></span>
-          Dashboard UniFi
+          <span class="rotulo-sistema">Dashboard UniFi</span>
         </a>
         <span class="titulo-tela">{% block titulo_tela %}{% endblock titulo_tela %}</span>
         <span class="organizacao" title="Organização">

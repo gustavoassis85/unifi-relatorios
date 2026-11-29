@@ -208,3 +208,10 @@ def test_aviso_de_outro_cliente_nunca_cita_cliente_de_outra_organizacao(cenario,
     html = escolher(client, cenario.cliente_a, cenario.udr, cenario.antigo).content.decode()
     assert "Escola do B" not in html
     assert recarregar(cenario.org_a, cenario.antigo).acompanhar is True
+
+
+def test_valor_estranho_nas_caixas_e_ignorado_sem_erro(cenario, entrar_como):
+    url = reverse("conexoes:escolher", args=[cenario.cliente_a.pk])
+    resposta = entrar_como(cenario.admin_a).post(url, {"acompanhar": ["²", "abc", "99999999999999999999", ""]})
+    assert resposta.status_code == 302
+    assert recarregar(cenario.org_a, cenario.udr).acompanhar is False

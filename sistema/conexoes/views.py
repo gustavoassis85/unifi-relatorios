@@ -145,7 +145,7 @@ def escolher(request, pk):
     from .models import Console
 
     cliente = get_object_or_404(Cliente.objects, pk=pk)
-    marcados = {int(v) for v in request.POST.getlist("acompanhar") if v.isdigit()}
+    marcados = {int(v) for v in request.POST.getlist("acompanhar") if v.isdecimal()}
     consoles = list(Console.objects.filter(cliente=cliente))
     em_outros = _acompanhados_em_outros(cliente, consoles)
     ligados, desligados = [], []
