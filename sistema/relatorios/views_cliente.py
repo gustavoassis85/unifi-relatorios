@@ -1,11 +1,10 @@
-"""Relatórios no Dashboard do cliente: gerar, ver na tela, exportar PDF e HTML, histórico."""
+"""Relatórios no Dashboard do cliente: gerar, ver (aba nova), exportar PDF e HTML, excluir, histórico."""
 from datetime import timedelta
 
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from auditoria.models import Acao
@@ -19,10 +18,9 @@ from .periodos import PeriodoInvalido, opcoes, resolver
 from .servicos import nome_do_html, nome_do_pdf
 from .tarefas import enfileirar_relatorio
 
-# O HTML do relatório tem estilos embutidos e nenhum script: esta CSP só libera isso. Só o próprio
-# sistema pode pôr o relatório numa moldura (o Dashboard, que ainda usa sandbox sem permissões).
+# O HTML do relatório tem estilos embutidos e nenhum script: esta CSP só libera isso.
 CSP_RELATORIO = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; "
-                 "form-action 'none'; frame-ancestors 'self'")
+                 "form-action 'none'; frame-ancestors 'none'")
 HISTORICO = 20
 # A geração leva segundos; "gerando" há mais que isso é trabalhador que caiu no meio.
 GERANDO_NO_MAXIMO = timedelta(minutes=15)
@@ -59,14 +57,6 @@ def historico(cliente):
     for r in relatorios:
         r.envio = ultimos.get(r.pk)
     return relatorios
-
-
-def relatorio_em_tela(cliente, pedido=None):
-    """O relatório pronto que o Dashboard mostra: o pedido (?relatorio=N), se for pronto e deste
-    cliente; senão, o mais recente pronto. Sem o HTML e o PDF (a moldura busca o HTML à parte)."""
-    prontos = Relatorio.objects.filter(cliente=cliente, situacao=SituacaoRelatorio.PRONTO).defer("html", "pdf")
-    escolhido = prontos.filter(pk=int(pedido)).first() if str(pedido or "").isdecimal() else None
-    return escolhido or prontos.first()
 
 
 def contexto_relatorios(cliente):
@@ -122,9 +112,7 @@ def gerar(request, pk):
 def lista(request, pk):
     """Bloco do histórico (o Dashboard atualiza este pedaço enquanto um envio por e-mail roda)."""
     cliente = get_object_or_404(Cliente.objects, pk=pk)
-    em_tela = relatorio_em_tela(cliente, request.GET.get("relatorio"))
-    return render(request, "relatorios/_historico.html",
-                  {"cliente": cliente, "em_tela": em_tela, **contexto_relatorios(cliente)})
+    return render(request, "relatorios/_historico.html", {"cliente": cliente, **contexto_relatorios(cliente)})
 
 
 @exige(papeis.pode_ver_clientes)
@@ -143,7 +131,6 @@ def situacao(request, pk):
 
 
 @exige(papeis.pode_ver_clientes)
-@xframe_options_sameorigin
 def ver(request, pk, relatorio_pk):
     _cliente, relatorio = _relatorio_pronto(pk, relatorio_pk)
     resposta = HttpResponse(relatorio.html, content_type="text/html; charset=utf-8")
@@ -167,7 +154,7 @@ def baixar(request, pk, relatorio_pk):
 
 @exige(papeis.pode_ver_clientes)
 def baixar_html(request, pk, relatorio_pk):
-    """Exportar HTML: o mesmo arquivo que aparece na tela, para abrir em qualquer navegador."""
+    """Exportar HTML: o mesmo arquivo do "Ver", para abrir em qualquer navegador."""
     cliente, relatorio = _relatorio_pronto(pk, relatorio_pk)
     resposta = HttpResponse(relatorio.html, content_type="text/html; charset=utf-8")
     resposta["Cache-Control"] = SEM_CACHE
@@ -177,3 +164,24 @@ def baixar_html(request, pk, relatorio_pk):
     registrar(request, Acao.RELATORIO_BAIXADO, cliente_id=cliente.pk, cliente=cliente.nome,
               relatorio_id=relatorio.pk, periodo=relatorio.rotulo, formato="html")
     return resposta
+
+
+@exige(papeis.pode_gerar_relatorio)
+@require_http_methods(["GET", "POST"])
+def excluir(request, pk, relatorio_pk):
+    """Pede confirmação (GET) e exclui (POST) um relatório: HTML, PDF e o registro dos envios dele.
+    Relatório ainda gerando não pode ser excluído (o trabalhador está escrevendo nele)."""
+    cliente = get_object_or_404(Cliente.objects, pk=pk)
+    relatorio = get_object_or_404(Relatorio.objects.defer("html", "pdf"), pk=relatorio_pk, cliente=cliente)
+    voltar = redirect("clientes:detalhe", pk=cliente.pk)
+    if relatorio.situacao == SituacaoRelatorio.GERANDO:
+        messages.error(request, "Este relatório ainda está sendo gerado. Espere terminar para excluir.")
+        return voltar
+    if request.method == "POST":
+        rotulo, relatorio_id = relatorio.rotulo, relatorio.pk
+        relatorio.delete()
+        registrar(request, Acao.RELATORIO_EXCLUIDO, cliente_id=cliente.pk, cliente=cliente.nome,
+                  relatorio_id=relatorio_id, periodo=rotulo)
+        messages.success(request, f"Relatório excluído: {rotulo}.")
+        return voltar
+    return render(request, "relatorios/excluir.html", {"cliente": cliente, "relatorio": relatorio})

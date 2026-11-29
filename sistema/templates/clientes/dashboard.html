@@ -18,30 +18,6 @@
 
   {% if gerando_agora %}{% include "relatorios/_gerando.html" %}{% endif %}
 
-  {% if em_tela %}
-    <section class="bloco relatorio-em-tela" aria-labelledby="titulo-relatorio">
-      <div class="barra-relatorio">
-        <div>
-          <h2 id="titulo-relatorio">{{ em_tela.rotulo }}</h2>
-          <p class="nota">Gerado em {{ em_tela.pronto_em|date:"d/m/Y H:i" }}{% if em_tela.origem == "agendado" %} pelo agendamento{% elif em_tela.pedido_por %} por {{ em_tela.pedido_por.nome|default:em_tela.pedido_por.email }}{% endif %}</p>
-        </div>
-        <div class="botoes">
-          <a class="botao secundario" href="{% url 'relatorios_cliente:baixar' cliente.pk em_tela.pk %}" hx-boost="false">
-            <svg class="icone p" aria-hidden="true"><use href="#i-baixar"/></svg> Exportar PDF</a>
-          <a class="botao secundario" href="{% url 'relatorios_cliente:baixar_html' cliente.pk em_tela.pk %}" hx-boost="false">
-            <svg class="icone p" aria-hidden="true"><use href="#i-baixar"/></svg> Exportar HTML</a>
-        </div>
-      </div>
-      {# sandbox vazio: o relatório não roda script, não envia formulário e não mexe na página de fora #}
-      <iframe class="moldura-relatorio" src="{% url 'relatorios_cliente:ver' cliente.pk em_tela.pk %}" sandbox
-              title="Relatório de {{ em_tela.rotulo|lower }} de {{ cliente.nome }}"></iframe>
-    </section>
-  {% elif not gerando_agora %}
-    <section class="bloco">
-      <p class="vazio">Nenhum relatório pronto ainda.{% if pode_gerar_relatorio %} Escolha o período e clique em "Gerar relatório": ele aparece aqui em instantes.{% endif %}</p>
-    </section>
-  {% endif %}
-
   {% if higiene %}
   <section class="bloco">
     <h2>Higiene da conta</h2>
@@ -52,10 +28,8 @@
   </section>
   {% endif %}
 
-  {% if relatorios %}
   <section class="bloco">
-    <h2>Relatórios anteriores</h2>
+    <h2>Relatórios</h2>
     {% include "relatorios/_historico.html" %}
   </section>
-  {% endif %}
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Dashboard do cliente: relatório na tela (moldura), exportar PDF e HTML, aviso de geração."""
+"""Dashboard do cliente: relatórios (ver em aba nova, exportar PDF e HTML, excluir) e aviso de geração."""
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -30,81 +30,118 @@ def dashboard(client, cliente, **params):
     return client.get(reverse("clientes:detalhe", args=[cliente.pk]), params)
 
 
-def moldura(html):
-    """O <iframe> do relatório na página, ou "" se não há."""
-    if "<iframe" not in html:
-        return ""
-    inicio = html.index("<iframe")
-    return html[inicio:html.index(">", inicio) + 1]
-
-
 def url_ver(cliente, r):
     return reverse("relatorios_cliente:ver", args=[cliente.pk, r.pk])
 
 
-# Relatório na tela ------------------------------------------------------------------
+def url_excluir(cliente, r):
+    return reverse("relatorios_cliente:excluir", args=[cliente.pk, r.pk])
 
-def test_mostra_o_ultimo_relatorio_pronto_numa_moldura_sem_permissoes(msps, entrar_como):
-    relatorio(msps.org_a, msps.cliente_a, "Setembro de 2026")
-    novo = relatorio(msps.org_a, msps.cliente_a, "Outubro de 2026")
-    relatorio(msps.org_a, msps.cliente_a, "Últimos 7 dias", situacao="falhou")
+
+# Relatórios na lista ----------------------------------------------------------------
+
+def test_relatorio_pronto_tem_ver_em_aba_nova_pdf_e_html(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a)
     html = dashboard(entrar_como(msps.leitor_a), msps.cliente_a).content.decode()
-    iframe = moldura(html)
-    assert f'src="{url_ver(msps.cliente_a, novo)}"' in iframe
-    assert " sandbox" in iframe and "sandbox=" not in iframe     # sandbox vazio: nenhuma permissão
-    assert reverse("relatorios_cliente:baixar", args=[msps.cliente_a.pk, novo.pk]) in html
-    assert reverse("relatorios_cliente:baixar_html", args=[msps.cliente_a.pk, novo.pk]) in html
-    assert "Exportar PDF" in html and "Exportar HTML" in html
+    assert f'href="{url_ver(msps.cliente_a, r)}" target="_blank" rel="noopener"' in html
+    assert reverse("relatorios_cliente:baixar", args=[msps.cliente_a.pk, r.pk]) in html
+    assert reverse("relatorios_cliente:baixar_html", args=[msps.cliente_a.pk, r.pk]) in html
+    assert "<iframe" not in html
 
 
-def test_relatorio_anterior_pela_lista(msps, entrar_como):
-    antigo = relatorio(msps.org_a, msps.cliente_a, "Setembro de 2026")
-    relatorio(msps.org_a, msps.cliente_a, "Outubro de 2026")
+def test_nenhuma_tela_aceita_moldura(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a)
     client = entrar_como(msps.admin_a)
-    html = dashboard(client, msps.cliente_a).content.decode()
-    assert f"?relatorio={antigo.pk}" in html                     # "Ver na tela" na lista
-    html = dashboard(client, msps.cliente_a, relatorio=antigo.pk).content.decode()
-    assert f'src="{url_ver(msps.cliente_a, antigo)}"' in moldura(html)
+    for url in (reverse("clientes:detalhe", args=[msps.cliente_a.pk]), url_ver(msps.cliente_a, r),
+                reverse("clientes:lista")):
+        resposta = client.get(url)
+        assert resposta["X-Frame-Options"] == "DENY", url
+        assert "frame-ancestors 'none'" in resposta["Content-Security-Policy"], url
+    assert "frame-src" not in client.get(reverse("clientes:detalhe", args=[msps.cliente_a.pk]))["Content-Security-Policy"]
 
 
-def test_pedido_de_relatorio_que_nao_serve_cai_no_ultimo_pronto(msps, entrar_como):
-    ultimo = relatorio(msps.org_a, msps.cliente_a)
-    falhou = relatorio(msps.org_a, msps.cliente_a, situacao="falhou")
-    do_b = relatorio(msps.org_b, msps.cliente_b, html="<html>segredo do B</html>")
+def test_pagina_do_relatorio_sem_script(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a)
+    csp = entrar_como(msps.admin_a).get(url_ver(msps.cliente_a, r))["Content-Security-Policy"]
+    assert "default-src 'none'" in csp and "script-src" not in csp
+
+
+def test_sem_relatorio_mostra_lista_vazia(msps, entrar_como):
+    com_chave(msps.org_a, msps.cliente_a)
+    html = dashboard(entrar_como(msps.admin_a), msps.cliente_a).content.decode()
+    assert "Nenhum relatório gerado ainda" in html and "Gerar relatório" in html
+
+
+# Excluir ----------------------------------------------------------------------------
+
+def test_excluir_pede_confirmacao_com_o_nome(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a, "Setembro de 2026")
+    client = entrar_como(msps.operador_a)
+    assert url_excluir(msps.cliente_a, r) in dashboard(client, msps.cliente_a).content.decode()
+    html = client.get(url_excluir(msps.cliente_a, r)).content.decode()
+    assert "Excluir o relatório Setembro de 2026?" in html
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert Relatorio.objects.filter(pk=r.pk).exists()        # só a confirmação não exclui
+
+
+def test_excluir_apaga_o_relatorio_os_envios_e_audita(msps, entrar_como):
+    from envios.models import Envio
+
+    r = relatorio(msps.org_a, msps.cliente_a, "Setembro de 2026")
+    fica = relatorio(msps.org_a, msps.cliente_a, "Outubro de 2026")
+    with contexto(organizacao_id=msps.org_a.pk):
+        Envio.objects.create(cliente=msps.cliente_a, relatorio=r, destinatarios=["a@exemplo.com"])
+    client = entrar_como(msps.admin_a)
+    resposta = client.post(url_excluir(msps.cliente_a, r), follow=True)
+    assert "Relatório excluído: Setembro de 2026." in resposta.content.decode()
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert list(Relatorio.objects.filter(cliente=msps.cliente_a).values_list("pk", flat=True)) == [fica.pk]
+        assert not Envio.objects.filter(relatorio_id=r.pk).exists()
+        (evento,) = EventoOrganizacao.objects.filter(acao=Acao.RELATORIO_EXCLUIDO)
+    assert evento.usuario == msps.admin_a and evento.detalhes["periodo"] == "Setembro de 2026"
+    assert client.get(url_ver(msps.cliente_a, r)).status_code == 404
+
+
+def test_relatorio_que_falhou_tambem_pode_ser_excluido(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a, situacao="falhou")
+    entrar_como(msps.admin_a).post(url_excluir(msps.cliente_a, r))
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert not Relatorio.objects.filter(pk=r.pk).exists()
+
+
+def test_relatorio_gerando_nao_pode_ser_excluido(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a, situacao="gerando")
+    client = entrar_como(msps.admin_a)
+    assert url_excluir(msps.cliente_a, r) not in dashboard(client, msps.cliente_a).content.decode()
+    html = client.post(url_excluir(msps.cliente_a, r), follow=True).content.decode()
+    assert "ainda está sendo gerado" in html
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert Relatorio.objects.filter(pk=r.pk).exists()
+
+
+def test_leitura_nao_exclui_nem_ve_o_botao(msps, entrar_como):
+    r = relatorio(msps.org_a, msps.cliente_a)
+    client = entrar_como(msps.leitor_a)
+    assert url_excluir(msps.cliente_a, r) not in dashboard(client, msps.cliente_a).content.decode()
+    assert client.get(url_excluir(msps.cliente_a, r)).status_code == 403
+    assert client.post(url_excluir(msps.cliente_a, r)).status_code == 403
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert Relatorio.objects.filter(pk=r.pk).exists()
+
+
+def test_admin_de_a_nao_exclui_relatorio_de_b(msps, entrar_como):
+    do_b = relatorio(msps.org_b, msps.cliente_b)
     with contexto(organizacao_id=msps.org_a.pk):
         filial = Cliente.objects.create(nome="Filial do A")
     da_filial = relatorio(msps.org_a, filial)
     client = entrar_como(msps.admin_a)
-    for pedido in (falhou.pk, do_b.pk, da_filial.pk, "abc", "-1", "²", "99999999999999999999"):
-        resposta = dashboard(client, msps.cliente_a, relatorio=pedido)
-        assert resposta.status_code == 200
-        assert f'src="{url_ver(msps.cliente_a, ultimo)}"' in moldura(resposta.content.decode()), pedido
-
-
-def test_sem_relatorio_pronto_mostra_como_gerar(msps, entrar_como):
-    com_chave(msps.org_a, msps.cliente_a)
-    html = dashboard(entrar_como(msps.admin_a), msps.cliente_a).content.decode()
-    assert moldura(html) == "" and "Nenhum relatório pronto ainda" in html and "Gerar relatório" in html
-
-
-def test_pagina_libera_moldura_so_do_proprio_sistema(msps, entrar_como):
-    relatorio(msps.org_a, msps.cliente_a)
-    csp = dashboard(entrar_como(msps.admin_a), msps.cliente_a)["Content-Security-Policy"]
-    assert "frame-src 'self'" in csp and "frame-ancestors 'none'" in csp
-
-
-def test_relatorio_so_entra_em_moldura_do_proprio_sistema(msps, entrar_como):
-    r = relatorio(msps.org_a, msps.cliente_a)
-    resposta = entrar_como(msps.admin_a).get(url_ver(msps.cliente_a, r))
-    assert resposta["X-Frame-Options"] == "SAMEORIGIN"
-    csp = resposta["Content-Security-Policy"]
-    assert "frame-ancestors 'self'" in csp and "script-src" not in csp and "default-src 'none'" in csp
-
-
-def test_outras_telas_continuam_sem_moldura(msps, entrar_como):
-    resposta = entrar_como(msps.admin_a).get(reverse("clientes:lista"))
-    assert resposta["X-Frame-Options"] == "DENY"
-    assert "frame-ancestors 'none'" in resposta["Content-Security-Policy"]
+    assert client.post(url_excluir(msps.cliente_b, do_b)).status_code == 404
+    assert client.post(url_excluir(msps.cliente_a, do_b)).status_code == 404
+    assert client.post(url_excluir(msps.cliente_a, da_filial)).status_code == 404   # outro cliente do A
+    with contexto(organizacao_id=msps.org_b.pk):
+        assert Relatorio.objects.filter(pk=do_b.pk).exists()
+    with contexto(organizacao_id=msps.org_a.pk):
+        assert Relatorio.objects.filter(pk=da_filial.pk).exists()
 
 
 # Exportar HTML ----------------------------------------------------------------------

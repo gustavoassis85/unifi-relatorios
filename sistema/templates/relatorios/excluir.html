@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block head_title %}Excluir relatório — {{ cliente.nome }}{% endblock %}
+{% block titulo_tela %}{{ cliente.nome }}{% endblock %}
+{% block largura %} estreito{% endblock %}
+{% block content %}
+  <h1>Excluir o relatório {{ relatorio.rotulo }}?</h1>
+  <p>Somem o relatório na tela, o PDF, o HTML e o registro dos envios por e-mail dele. Não dá para desfazer. O e-mail já enviado continua com quem recebeu.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="botoes">
+      <button type="submit" class="perigo">Excluir o relatório</button>
+      <a href="{% url 'clientes:detalhe' cliente.pk %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

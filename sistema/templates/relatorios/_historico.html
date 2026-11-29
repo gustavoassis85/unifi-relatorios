@@ -1,10 +1,10 @@
-<div id="historico-relatorios"{% if enviando %} hx-get="{% url 'relatorios_cliente:lista' cliente.pk %}{% if em_tela %}?relatorio={{ em_tela.pk }}{% endif %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<div id="historico-relatorios"{% if enviando %} hx-get="{% url 'relatorios_cliente:lista' cliente.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   {% if relatorios %}
     <table>
       <thead><tr><th>Período</th><th>Pedido por</th><th>Pedido em</th><th>Situação</th><th></th></tr></thead>
       <tbody>
         {% for r in relatorios %}
-          <tr{% if em_tela.pk == r.pk %} class="na-tela"{% endif %}>
+          <tr>
             <td>{{ r.rotulo }}</td>
             <td>{% if r.origem == "agendado" %}Agendamento{% elif r.pedido_por %}{{ r.pedido_por.nome|default:r.pedido_por.email }}{% else %}—{% endif %}</td>
             <td>{{ r.pedido_em|date:"d/m/Y H:i" }}</td>
@@ -18,11 +18,9 @@
             </td>
             <td class="acoes">
               {% if r.situacao == "pronto" %}
-                {% if em_tela.pk == r.pk %}
-                  <span class="nota" aria-current="true">Na tela</span>
-                {% else %}
-                  <a href="{% url 'clientes:detalhe' cliente.pk %}?relatorio={{ r.pk }}">Ver na tela</a>
-                {% endif %}
+                <a href="{% url 'relatorios_cliente:ver' cliente.pk r.pk %}" target="_blank" rel="noopener" hx-boost="false">Ver</a>
+                <a href="{% url 'relatorios_cliente:baixar' cliente.pk r.pk %}" hx-boost="false">PDF</a>
+                <a href="{% url 'relatorios_cliente:baixar_html' cliente.pk r.pk %}" hx-boost="false">HTML</a>
                 {% if pode_agendar and r.agendamento_id and r.envio.situacao != "pendente" %}
                   <form method="post" action="{% url 'envios_cliente:reenviar' cliente.pk r.pk %}">
                     {% csrf_token %}<button type="submit" class="link">Reenviar</button>
@@ -30,6 +28,9 @@
                 {% endif %}
               {% elif r.situacao == "falhou" %}
                 <span class="nota">{{ r.erro }}</span>
+              {% endif %}
+              {% if pode_gerar_relatorio and r.situacao != "gerando" %}
+                <a href="{% url 'relatorios_cliente:excluir' cliente.pk r.pk %}" class="perigo">Excluir</a>
               {% endif %}
             </td>
           </tr>

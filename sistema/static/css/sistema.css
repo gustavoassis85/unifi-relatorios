@@ -288,7 +288,8 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 .conteudo > table + p, .tabela + p { margin-top: 12px; }
 td.acoes { text-align: right; white-space: nowrap; }
-td.acoes a + a, td.acoes form, td.acoes form + a { margin-left: 16px; }
+td.acoes a + a, td.acoes form, td.acoes form + a, td.acoes .nota + a { margin-left: 16px; }
+td.acoes a.perigo { color: var(--falha); }
 td.acoes form { display: inline; }
 table.partes { margin-bottom: 16px; }
 table.partes td:first-child { white-space: nowrap; }
@@ -372,18 +373,6 @@ button.link:hover { text-decoration: underline; filter: none; }
 table.consoles td.marcar { width: 1%; white-space: nowrap; }
 table.consoles input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--acao); margin: 0; vertical-align: middle; }
 table.consoles label { font-weight: 400; margin: 0; cursor: pointer; }
-
-/* Dashboard: o relatório na tela, numa moldura que rola por dentro. */
-.relatorio-em-tela { padding: 0; overflow: hidden; }
-.barra-relatorio {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px 16px; border-bottom: 1px solid var(--borda);
-}
-.barra-relatorio h2 { margin: 0; }
-.barra-relatorio .nota { margin: 2px 0 0; }
-.barra-relatorio .botoes { margin: 0; }
-.moldura-relatorio { display: block; width: 100%; height: calc(100vh - 230px); min-height: 520px; border: 0; background: var(--superficie); }
-#historico-relatorios tr.na-tela td { background: var(--acao-fundo); }
 
 .erro { color: var(--falha); margin: 0; }
 div.erro { margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--borda); border-left: 3px solid var(--falha); border-radius: var(--raio-p); background: var(--superficie); }
