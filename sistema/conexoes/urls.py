@@ -9,5 +9,5 @@ urlpatterns = [
     path("<int:pk>/chave/apagar/", views.apagar, name="chave_apagar"),
     path("<int:pk>/testar/", views.testar, name="testar"),
     path("<int:pk>/testar/situacao/", views.situacao_teste, name="situacao_teste"),
-    path("<int:pk>/consoles/<int:console_pk>/acompanhar/", views.acompanhar, name="acompanhar"),
+    path("<int:pk>/consoles/", views.escolher, name="escolher"),
 ]

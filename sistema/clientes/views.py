@@ -72,7 +72,7 @@ def conexao(request, pk):
     """Chave da UniFi, consoles da conta e coletas, numa tela só."""
     from coletas.painel import situacao_das_coletas
     from conexoes.models import Console
-    from conexoes.views import chave_do_cliente
+    from conexoes.views import chave_do_cliente, preparar_consoles
 
     cliente = _cliente_da_organizacao(pk)
     consoles = list(Console.objects.filter(cliente=cliente))
@@ -81,6 +81,7 @@ def conexao(request, pk):
         "situacao": _situacao(cliente),
         "chave": chave_do_cliente(cliente),
         "consoles": consoles,
+        "escolha_pendente": preparar_consoles(cliente, consoles),
         **situacao_das_coletas(cliente, consoles),
     })
 

@@ -52,16 +52,13 @@ def reservar_teste(organizacao_id):
 def sincronizar_consoles(cliente, resumos, agora=None):
     """Grava os consoles que a chave enxergou. Devolve (total, conectados).
 
-    - Console novo: acompanhado se está conectado e não é acompanhado por outro cliente
-      da organização. Desconectado ou antigo entra sem acompanhar.
+    - Console novo: entra sem acompanhar. Quem escolhe é o MSP, na tela de Conexão; nada é
+      coletado antes disso.
     - Console que já existia: atualiza nome, modelo, situação e versões; "acompanhar" não muda.
     - Console que sumiu da conta: fica marcado como "não aparece mais na conta".
     """
     agora = agora or timezone.now()
     existentes = {c.host_id: c for c in Console.objects.filter(cliente=cliente)}
-    acompanhados_em_outros = set(
-        Console.objects.filter(acompanhar=True).exclude(cliente=cliente).values_list("host_id", flat=True)
-    )
     vistos = set()
     for dados in resumos:
         host_id = dados["host_id"]
@@ -74,7 +71,7 @@ def sincronizar_consoles(cliente, resumos, agora=None):
             console = Console(
                 cliente=cliente,
                 host_id=host_id,
-                acompanhar=dados["conectado"] and host_id not in acompanhados_em_outros,
+                acompanhar=False,
                 primeiro_visto_em=agora,
             )
         for nome, valor in campos.items():

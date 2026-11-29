@@ -364,6 +364,14 @@ button.link:hover { text-decoration: underline; filter: none; }
 .mensagens li.success { border-left-color: var(--ok); }
 .mensagens li.error { border-left-color: var(--falha); }
 .mensagens li.warning { border-left-color: var(--atencao); }
+.aviso {
+  margin: 0 0 12px; padding: 10px 12px;
+  border: 1px solid var(--borda); border-left: 3px solid var(--atencao); border-radius: var(--raio-p);
+  background: var(--superficie-2);
+}
+table.consoles td.marcar { width: 1%; white-space: nowrap; }
+table.consoles input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--acao); margin: 0; vertical-align: middle; }
+table.consoles label { font-weight: 400; margin: 0; cursor: pointer; }
 
 .erro { color: var(--falha); margin: 0; }
 div.erro { margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--borda); border-left: 3px solid var(--falha); border-radius: var(--raio-p); background: var(--superficie); }
